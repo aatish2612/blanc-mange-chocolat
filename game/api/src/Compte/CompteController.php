@@ -13,6 +13,7 @@ use Framework\Http\Request;
 use Framework\Http\Response;
 use Framework\Middleware\JsonBodyMiddleware;
 use Framework\Validation\Validator;
+use Game\Webhook\Evenements;
 
 /**
  * Routes des comptes (SKO-29), conformes à docs/openapi.yaml :
@@ -45,6 +46,7 @@ final class CompteController
         private readonly TokenService $tokens,
         private readonly JoueurRepository $joueurs,
         private readonly Validator $validator,
+        private readonly Evenements $evenements,
     ) {
     }
 
@@ -61,6 +63,8 @@ final class CompteController
         // 2. Créer le compte. L'Authenticator (framework) hache le mot de passe avec bcrypt :
         //    la base ne contient jamais le mot de passe lui-même, seulement son « empreinte ».
         $id = (int) $this->auth->register($data['pseudo'], $data['password']);
+        // Prévenir n8n qu'un joueur est arrivé (webhook « joueur.inscrit », SKO-37).
+        $this->evenements->joueurInscrit($id);
 
         // 3. Le joueur est connecté tout de suite : on lui donne un jeton (201 = « créé »).
         return $this->session($id, 201);
@@ -92,6 +96,7 @@ final class CompteController
         } catch (IdentifierTakenException) {
             throw self::pseudoTaken();
         }
+        $this->evenements->joueurInscrit($id);
 
         return $this->session($id, 201);
     }

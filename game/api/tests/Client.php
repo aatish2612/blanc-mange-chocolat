@@ -35,6 +35,9 @@ final class Client
 
     public function __construct(public readonly Database $db)
     {
+        // run.php vide joueur et room avant chaque test, mais pas la boîte d'envoi des webhooks
+        // (aucune clé étrangère ne la relie à ces tables) : on la vide ici (SKO-37).
+        $db->execute('TRUNCATE webhook_envoi RESTART IDENTITY');
         $container = App::container(debug: true);
         $container->instance(Database::class, $db);
         $container->instance(RateLimitStore::class, new MemoryRateLimitStore());
@@ -45,10 +48,13 @@ final class Client
      * @param array<string, mixed>|null $json corps envoyé en application/json
      * @return array{status: int, body: mixed, headers: array<string, string>}
      */
-    public function send(string $method, string $uri, ?array $json = null, ?string $token = null, string $ip = '203.0.113.10'): array
+    /**
+     * @param array<string, string> $headers en-têtes en plus (noms en minuscules), ex. pour les routes admin signées
+     * @param string|null           $body    corps brut, à la place de $json (pour signer les octets exacts)
+     */
+    public function send(string $method, string $uri, ?array $json = null, ?string $token = null, string $ip = '203.0.113.10', array $headers = [], ?string $body = null): array
     {
-        $headers = [];
-        if ($json !== null) {
+        if ($json !== null || $body !== null) {
             $headers['content-type'] = 'application/json';
         }
         if ($token !== null) {
@@ -61,8 +67,9 @@ final class Client
             path: (string) parse_url($uri, PHP_URL_PATH),
             query: array_map('strval', $query),
             headers: $headers,
-            body: $json === null ? '' : json_encode($json, JSON_THROW_ON_ERROR),
+            body: $body ?? ($json === null ? '' : json_encode($json, JSON_THROW_ON_ERROR)),
             ip: $ip,
+            queryString: (string) parse_url($uri, PHP_URL_QUERY),
         ));
 
         return [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Game\Room;
 
 use Framework\Database\Database;
+use Game\Webhook\Evenements;
 
 /**
  * Accès aux tables room et participation (patron Repository). Uniquement du SQL :
@@ -21,8 +22,10 @@ final class RoomRepository
     /** Statuts dans lesquels une room retient ses joueurs (ils ne peuvent pas en rejoindre une autre). */
     private const ACTIVE = "('attente', 'prete', 'en_cours')";
 
-    public function __construct(private readonly Database $db)
-    {
+    public function __construct(
+        private readonly Database $db,
+        private readonly Evenements $evenements,
+    ) {
     }
 
     /**
@@ -172,6 +175,12 @@ final class RoomRepository
              WHERE id = :id",
             ['statut' => $statut, 'final' => in_array($statut, ['terminee', 'abandonnee'], true) ? 'true' : 'false', 'id' => $roomId],
         );
+
+        // Fin de partie (normale ou abandon) : on prévient n8n (webhook « partie.terminee », SKO-37).
+        // Toutes les fins passent par cette méthode, d'où l'appel ici et pas dans chaque contrôleur.
+        if (in_array($statut, ['terminee', 'abandonnee'], true)) {
+            $this->evenements->partieTerminee($roomId);
+        }
     }
 
     /** Augmente la version sans changer le statut : un joueur a posé, voté, une étape a changé… */

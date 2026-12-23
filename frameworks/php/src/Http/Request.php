@@ -20,6 +20,8 @@ final class Request
      * @param array<string, mixed>  $attributes données ajoutées en chemin par les middlewares
      *                                          (ex. l'identifiant de l'utilisateur authentifié)
      * @param string                $ip       adresse IP du client (sert à la limitation du débit)
+     * @param string                $queryString partie « ?… » de l'URL telle qu'envoyée, sans le « ? »
+     *                                          (sert à vérifier une requête signée : il faut les octets exacts)
      */
     public function __construct(
         public readonly string $method,
@@ -30,6 +32,7 @@ final class Request
         public readonly array $params = [],
         public readonly array $attributes = [],
         public readonly string $ip = '',
+        public readonly string $queryString = '',
     ) {
     }
 
@@ -62,6 +65,7 @@ final class Request
             // REMOTE_ADDR est fourni par le serveur web : le client ne peut pas le falsifier
             // (contrairement à l'en-tête X-Forwarded-For, volontairement ignoré ici).
             ip: (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+            queryString: (string) ($_SERVER['QUERY_STRING'] ?? ''),
         );
     }
 
@@ -109,7 +113,7 @@ final class Request
      */
     public function withParams(array $params): self
     {
-        return new self($this->method, $this->path, $this->query, $this->headers, $this->body, $params, $this->attributes, $this->ip);
+        return new self($this->method, $this->path, $this->query, $this->headers, $this->body, $params, $this->attributes, $this->ip, $this->queryString);
     }
 
     /** Valeur ajoutée par un middleware, ou $default si elle est absente. */
@@ -134,6 +138,7 @@ final class Request
             $this->params,
             [...$this->attributes, $name => $value],
             $this->ip,
+            $this->queryString,
         );
     }
 }

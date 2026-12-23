@@ -56,6 +56,22 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Envoie les webhooks vers n8n en continu (SKO-37). Même image que l'API.
+  webhooks:
+    build: ./docker/php
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    volumes:
+      - ./game/api:/app/game/api
+      - ./frameworks/php:/app/frameworks/php
+    entrypoint: ["php", "/app/game/api/bin/webhooks.php", "--boucle"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   front:
     image: nginx:1.28-alpine
     volumes:

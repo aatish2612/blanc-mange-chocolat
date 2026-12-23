@@ -849,7 +849,21 @@ paths:
                   enum: [masquer, rejeter]
                   description: '`masquer` cache la carte et passe ses signalements à `traite` ; `rejeter` garde la carte et les passe à `rejete`.'
       responses:
-        '200': { description: 'Décision enregistrée' }
+        '200':
+          description: 'Décision enregistrée. Idempotent : refaire la même décision renvoie `signalements_traites` à 0.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  carte_id: { type: integer }
+                  decision: { type: string, enum: [masquer, rejeter] }
+                  signalements_traites: { type: integer }
+        '422':
+          description: Décision invalide (`VALIDATION_FAILED`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -866,7 +880,12 @@ components:
       type: apiKey
       in: header
       name: X-Admin-Key
-      description: Clé à portée limitée, réservée aux outils internes no code. Jamais côté navigateur.
+      description: |
+        Clé à portée limitée, réservée aux outils internes no code. Jamais côté navigateur.
+        Chaque appel doit AUSSI être signé : en-têtes `X-BMC-Timestamp` (secondes Unix) et
+        `X-BMC-Signature` (`v1=` + HMAC-SHA256 hexadécimal de `horodatage.MÉTHODE.chemin?requête.corps`
+        avec `ADMIN_SIGNING_SECRET`), voir docs/contrat-webhooks.md section 6.
+        Refus en 401 : `UNAUTHENTICATED` (clé), `INVALID_SIGNATURE` (signature), `STALE_REQUEST` (horodatage à plus de 300 s).
 
   parameters:
     RoomId:
