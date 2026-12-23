@@ -2,6 +2,7 @@
 
 Version Markdown du MCD/MLD d'Axel (v2 du 17 déc. 2026), avec les corrections de la relecture du 18 déc. et la décision sur les types de manches (SKO-18, validée le 18 déc.).
 Le schéma exécutable est dans `game/api/database/migrations/` : en cas d'écart, c'est le SQL qui fait foi.
+Le détail de chaque champ (type, contraintes, défaut, validation) est dans `docs/dictionnaire-donnees.md`.
 
 SGBD : PostgreSQL 18. 14 tables, plus une vue (`classement`) et la table technique `schema_migrations`.
 
@@ -41,7 +42,7 @@ Clé primaire en **gras**, clés étrangères précédées de `#`.
 
 - joueur (**id**, type_compte, pseudo, mot_de_passe_hash, cree_a)
 - session (**jeton_hash**, #joueur_id, expire_a, cree_a)
-- room (**id**, code, nom, visibilite, mode, contenu, fin_type, fin_valeur, statut, max_joueurs, version, cree_a, terminee_a)
+- room (**id**, code, nom, visibilite, mode, contenu, fin_type, fin_valeur, statut, max_joueurs, version, cree_a, terminee_a, sous_effectif_depuis)
 - participation (**id**, #room_id, #joueur_id, est_hote, est_prete, rejoint_a, parti_a, echeance_reconnexion_a, vu_a)
 - carte (**id**, #room_id, couleur, texte, nb_trous, active)
 - carte_secours (**id**, couleur, texte, nb_trous, contenu)
