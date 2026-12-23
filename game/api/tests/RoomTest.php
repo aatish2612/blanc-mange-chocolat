@@ -325,4 +325,51 @@ return [
         $c->send('POST', "/api/rooms/{$id}/leave", token: $a);
         assertSame(204, $c->send('DELETE', '/api/me', token: $a)['status']);
     },
+    'LOB-19 concurrence : 6 joueurs veulent les 2 dernières places en même temps → 2 entrent, 4 reçoivent 409 ROOM_FULL' => function (Client $c) {
+        [$alex] = $c->register('Alex');
+        [$axel] = $c->register('Axel');
+        $room = $c->createRoom($alex, ['maxJoueurs' => 4]);
+        assertSame(200, $c->send('POST', "/api/rooms/{$room['id']}/join", token: $axel)['status']);
+        $candidats = [];
+        foreach (['Bea', 'Chloe', 'Dan', 'Eve', 'Fred', 'Gus'] as $pseudo) {
+            $candidats[] = $c->register($pseudo)[0];
+        }
+
+        // Une autre connexion tient le verrou de la room : les 6 requêtes vont s'empiler derrière.
+        $autre = new Framework\Database\Database(
+            sprintf('pgsql:host=%s;port=%s;dbname=%s', getenv('DB_HOST'), getenv('DB_PORT'), getenv('DB_NAME') . '_test'),
+            (string) getenv('DB_USER'),
+            (string) getenv('DB_PASSWORD'),
+        );
+        $autre->pdo()->beginTransaction();
+        $autre->fetchOne('SELECT id FROM room WHERE id = :id FOR UPDATE', ['id' => $room['id']]);
+
+        // 6 vrais processus PHP, chacun avec sa connexion PostgreSQL, comme 6 navigateurs.
+        $enfants = [];
+        foreach ($candidats as $jeton) {
+            $commande = [PHP_BINARY, __DIR__ . '/requete-enfant.php', 'POST', "/api/rooms/{$room['id']}/join", 'null', $jeton];
+            $enfants[] = [proc_open($commande, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $tubes), $tubes];
+        }
+
+        // On attend que les 6 soient réellement bloqués sur le verrou (5 s au plus).
+        $bloquees = 0;
+        for ($i = 0; $i < 50 && $bloquees < 6; $i++) {
+            usleep(100_000);
+            $bloquees = (int) $c->db->fetchOne(
+                "SELECT count(*) AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            )['n'];
+        }
+        assertSame(6, $bloquees, 'les 6 demandes attendent le verrou de la room');
+        $autre->pdo()->commit(); // on relâche : elles passent une par une
+
+        $statuts = [];
+        foreach ($enfants as [$enfant, $tubes]) {
+            $r = json_decode((string) stream_get_contents($tubes[1]), true);
+            proc_close($enfant);
+            $statuts[] = $r['status'] . ' ' . ($r['body']['code'] ?? '');
+        }
+        sort($statuts);
+        assertSame(['200 ', '200 ', '409 ROOM_FULL', '409 ROOM_FULL', '409 ROOM_FULL', '409 ROOM_FULL'], $statuts);
+        assertSame(4, (int) $c->db->fetchOne('SELECT count(*) AS n FROM participation WHERE room_id = :r', ['r' => $room['id']])['n'], 'jamais plus de 4 joueurs');
+    },
 ];

@@ -99,7 +99,7 @@ Ces règles dépendent de plusieurs lignes ou de l'heure, un CHECK ne peut pas l
 - total d'un joueur jamais négatif : pas de ligne `pire_carte` si son total est à 0 ;
 - en manche de départage, seuls les ex æquo posent.
 
-Concurrence : chaque action verrouille la manche (`SELECT … FOR UPDATE`) puis change d'état avec `UPDATE … WHERE id = :id AND version = :version`. Zéro ligne modifiée = l'état a déjà changé.
+Concurrence : chaque action verrouille la **room** (`SELECT … FOR UPDATE`) dans une transaction ; les actions sur une même room passent donc l'une après l'autre. `room.version` n'est pas un verrou optimiste : c'est le compteur de changements lu par l'interrogation courte. Détails et tests : `docs/concurrence.md`.
 
 ## 3e forme normale
 
