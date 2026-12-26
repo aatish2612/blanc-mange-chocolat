@@ -5,6 +5,27 @@ declare(strict_types=1);
 use Game\App;
 
 /** SKO-29 : inscription, connexion, invité, déconnexion, profil. Codes d'erreur de docs/openapi.yaml. */
+/**
+ * Partie terminée de 2 manches entre 3 joueurs, juge = $juge : $gagnant gagne les deux manches,
+ * $bonus prend un bonus de rapidité. Renvoie l'id de la room.
+ */
+$partieTerminee = static function (Client $c, int $gagnant, int $bonus, int $juge): int {
+    $db = $c->db;
+    $room = $db->fetchOne("INSERT INTO room (code, nom, statut, terminee_a) VALUES ('ABC123', 'Test', 'terminee', now()) RETURNING id")['id'];
+    $part = [];
+    foreach ([$gagnant, $bonus, $juge] as $j) {
+        $part[$j] = $db->fetchOne('INSERT INTO participation (room_id, joueur_id) VALUES (:r, :j) RETURNING id', ['r' => $room, 'j' => $j])['id'];
+    }
+    foreach ([1, 2] as $n) {
+        $carte = $db->fetchOne("INSERT INTO carte (room_id, couleur, texte, nb_trous) VALUES (:r, 'noire', :t, 1) RETURNING id", ['r' => $room, 't' => "Carte {$n} ____"])['id'];
+        $manche = $db->fetchOne("INSERT INTO manche (room_id, numero, statut, carte_noire_id, juge_id) VALUES (:r, :n, 'terminee', :c, :j) RETURNING id", ['r' => $room, 'n' => $n, 'c' => $carte, 'j' => $part[$juge]])['id'];
+        $db->execute("INSERT INTO score (participation_id, manche_id, motif, points) VALUES (:p, :m, 'victoire', 1)", ['p' => $part[$gagnant], 'm' => $manche]);
+    }
+    $db->execute("INSERT INTO score (participation_id, manche_id, motif, points) VALUES (:p, :m, 'bonus_rapidite', 2)", ['p' => $part[$bonus], 'm' => $manche]);
+
+    return (int) $room;
+};
+
 return [
     'CPT-01 inscription : 201, jeton et joueur, sans mot de passe dans la réponse' => function (Client $c) {
         $r = $c->send('POST', '/api/auth/register', ['pseudo' => 'Alex_91', 'password' => 'motdepasse-solide']);
@@ -215,13 +236,56 @@ return [
         assertSame(200, $r['status'], 'connexion avec le nouveau pseudo');
     },
 
-    'CPT-18 suppression : DELETE /api/me supprime le compte et ses sessions' => function (Client $c) {
-        [$token] = $c->register('Alex');
+    'CPT-18 suppression : DELETE /api/me anonymise le compte, ferme ses sessions et libère le pseudo' => function (Client $c) {
+        [$token, $id] = $c->register('Alex');
+        $c->send('POST', '/api/auth/login', ['pseudo' => 'Alex', 'password' => 'motdepasse-solide']); // 2e appareil
 
         assertSame(204, $c->send('DELETE', '/api/me', token: $token)['status']);
-        assertSame(0, (int) $c->db->fetchOne('SELECT count(*) AS n FROM session')['n']);
+        assertSame(0, (int) $c->db->fetchOne('SELECT count(*) AS n FROM session')['n'], 'toutes les sessions fermées');
         assertSame(401, $c->send('GET', '/api/me', token: $token)['status']);
+
+        $joueur = $c->db->fetchOne('SELECT pseudo, mot_de_passe_hash, supprime_a FROM joueur WHERE id = :id', ['id' => $id]);
+        assertSame('Joueur supprimé', $joueur['pseudo']);
+        assertSame(null, $joueur['mot_de_passe_hash'], 'plus aucun moyen de se connecter');
+        assertSame(true, $joueur['supprime_a'] !== null);
+
+        $r = $c->send('POST', '/api/auth/login', ['pseudo' => 'Alex', 'password' => 'motdepasse-solide']);
+        assertSame(401, $r['status'], 'ancien pseudo et mot de passe refusés');
         assertSame(201, $c->send('POST', '/api/auth/register', ['pseudo' => 'Alex', 'password' => 'motdepasse-solide'])['status'], 'pseudo libéré');
+    },
+
+    'CPT-21 suppression d\'un joueur qui a été juge : 204, la partie reste pour les autres (bug du 23 déc.)' => function (Client $c) use ($partieTerminee) {
+        [$alexToken, $alex] = $c->register('Alex');
+        [, $axel] = $c->register('Axel');
+        [$aatishToken, $aatish] = $c->register('Aatish');
+        $room = $partieTerminee($c, $alex, $axel, $aatish); // Aatish est le juge des 2 manches
+
+        assertSame(204, $c->send('DELETE', '/api/me', token: $aatishToken)['status']);
+
+        assertSame(2, (int) $c->db->fetchOne('SELECT count(*) AS n FROM manche WHERE room_id = :r', ['r' => $room])['n'], 'manches gardées');
+        assertSame(3, (int) $c->db->fetchOne('SELECT count(*) AS n FROM participation WHERE room_id = :r', ['r' => $room])['n']);
+        $stats = $c->send('GET', '/api/me', token: $alexToken)['body']['stats'];
+        assertSame(['parties' => 1, 'victoires' => 1, 'points' => 2, 'manchesGagnees' => 2], $stats, 'stats d\'Alex intactes');
+        $pseudos = array_column($c->db->fetchAll('SELECT j.pseudo FROM classement c JOIN joueur j ON j.id = c.joueur_id WHERE c.room_id = :r ORDER BY c.rang, j.id', ['r' => $room]), 'pseudo');
+        assertSame(['Alex', 'Axel', 'Joueur supprimé'], $pseudos, 'classement affiché avec « Joueur supprimé »');
+    },
+
+    'CPT-22 plusieurs comptes supprimés peuvent coexister (même pseudo affiché, pas de conflit d\'unicité)' => function (Client $c) {
+        foreach (['Alex', 'Axel', 'Aatish'] as $pseudo) {
+            [$token] = $c->register($pseudo);
+            assertSame(204, $c->send('DELETE', '/api/me', token: $token)['status'], $pseudo);
+        }
+        assertSame(3, (int) $c->db->fetchOne("SELECT count(*) AS n FROM joueur WHERE pseudo = 'Joueur supprimé'")['n']);
+        $r = $c->send('POST', '/api/auth/register', ['pseudo' => 'Joueur supprimé', 'password' => 'motdepasse-solide']);
+        assertSame(422, $r['status'], 'personne ne peut prendre ce pseudo à l\'inscription');
+    },
+
+    'CPT-23 suppression : le journal des actions refusées ne pointe plus vers le joueur' => function (Client $c) {
+        [$token, $id] = $c->register('Alex');
+        $c->db->execute("INSERT INTO journal_action (joueur_id, action, motif, ip_anonymisee) VALUES (:j, 'room.start', 'NOT_HOST', '203.0.113.0')", ['j' => $id]);
+
+        $c->send('DELETE', '/api/me', token: $token);
+        assertSame(null, $c->db->fetchOne('SELECT joueur_id FROM journal_action')['joueur_id']);
     },
 
     'CPT-19 suppression : refusée (409 IN_GAME) tant que le joueur est dans une room active' => function (Client $c) {

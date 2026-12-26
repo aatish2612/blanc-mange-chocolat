@@ -39,7 +39,7 @@ erDiagram
 
 Clé primaire en **gras**, clés étrangères précédées de `#`.
 
-- joueur (**id**, type_compte, pseudo, mot_de_passe_hash, cree_a)
+- joueur (**id**, type_compte, pseudo, mot_de_passe_hash, cree_a, supprime_a)
 - session (**jeton_hash**, #joueur_id, expire_a, cree_a)
 - room (**id**, code, nom, visibilite, mode, contenu, fin_type, fin_valeur, statut, max_joueurs, version, cree_a, terminee_a)
 - participation (**id**, #room_id, #joueur_id, est_hote, est_prete, rejoint_a, parti_a, echeance_reconnexion_a, vu_a)
@@ -67,6 +67,7 @@ Clé primaire en **gras**, clés étrangères précédées de `#`.
 | 7. Statuts de manche | pose, vote, resultat, terminee, annulee (comme la v2, sans `enchere`) |
 | 8. Un vote par manche | `vote.manche_id` + clé primaire (manche_id, votant_id), sans trigger |
 | Relecture croisée avec l'OpenAPI (PR #8, Aatish), migration 0006 | `joueur.email` supprimé (le jeu ne s'en sert pas, minimisation RGPD) ; pseudo de 3 à 20 caractères ; motif de signalement `personne_reelle` ajouté (CDC 4.3) |
+| Suppression du compte (SKO-40), migration 0010 | `joueur.supprime_a` : le compte est anonymisé au lieu d'être effacé (pseudo « Joueur supprimé », plus de mot de passe ni de session). Le pseudo n'est unique que parmi les comptes actifs. Avant, le DELETE cassait les parties des autres et échouait si le joueur avait été juge |
 | API du lobby (SKO-30), migration 0007 | `participation.vu_a` : heure du dernier appel à `GET /api/rooms/{id}/state`, pour afficher un joueur « connecté » (moins de 60 s, OpenAPI `participants[].connecte`) |
 | 9. SKO-18 | retirés : `transaction_argent`, `lot_enchere`, `mise`, `eliminee_manche_id`, `main_carte.origine`, rôle spectateur. `manche.type` : classique, eliminatoire, eclair. `score.motif` gagne `pire_carte` (-1) |
 

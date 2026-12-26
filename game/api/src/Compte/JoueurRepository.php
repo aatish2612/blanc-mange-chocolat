@@ -35,7 +35,8 @@ final class JoueurRepository implements UserStore
     public function findByIdentifier(string $identifier): ?array
     {
         $row = $this->db->fetchOne(
-            'SELECT id, mot_de_passe_hash FROM joueur WHERE lower(pseudo) = lower(:pseudo)',
+            // « supprime_a IS NULL » : un compte supprimé n'existe plus pour la connexion.
+            'SELECT id, mot_de_passe_hash FROM joueur WHERE lower(pseudo) = lower(:pseudo) AND supprime_a IS NULL',
             ['pseudo' => $identifier],
         );
 
@@ -88,10 +89,40 @@ final class JoueurRepository implements UserStore
         }
     }
 
-    /** Supprime le joueur ; ses sessions et participations partent avec (ON DELETE CASCADE). */
-    public function delete(int $id): void
+    /** Pseudo affiché à la place de celui d'un compte supprimé (autorisé par la migration 0010). */
+    public const PSEUDO_SUPPRIME = 'Joueur supprimé';
+
+    /**
+     * « Supprime » le compte en l'anonymisant (RGPD, SKO-40). On ne fait PAS de DELETE :
+     * ses participations partiraient avec lui et casseraient les parties des autres joueurs
+     * (manches dont il était le juge, classements, scores).
+     *
+     * Ce qui est effacé : le pseudo (remplacé par « Joueur supprimé »), le mot de passe,
+     * toutes les sessions (déconnexion de tous ses appareils) et le lien vers ses actions
+     * dans le journal. Ce qui reste : un identifiant sans aucune donnée personnelle,
+     * relié aux parties pour que l'historique des autres reste juste.
+     *
+     * @return bool false si le joueur est encore dans une room active (rien n'est modifié)
+     */
+    public function anonymize(int $id): bool
     {
-        $this->db->execute('DELETE FROM joueur WHERE id = :id', ['id' => $id]);
+        return $this->db->transaction(function () use ($id): bool {
+            // Même verrou que le lobby (RoomRepository::lockPlayer) : le joueur ne peut pas
+            // rejoindre une room pendant qu'on vérifie qu'il n'est dans aucune.
+            $this->db->fetchOne('SELECT id FROM joueur WHERE id = :id FOR UPDATE', ['id' => $id]);
+            if ($this->isInActiveRoom($id)) {
+                return false;
+            }
+
+            $this->db->execute(
+                'UPDATE joueur SET pseudo = :pseudo, mot_de_passe_hash = NULL, supprime_a = now() WHERE id = :id',
+                ['pseudo' => self::PSEUDO_SUPPRIME, 'id' => $id],
+            );
+            $this->db->execute('DELETE FROM session WHERE joueur_id = :id', ['id' => $id]);
+            $this->db->execute('UPDATE journal_action SET joueur_id = NULL WHERE joueur_id = :id', ['id' => $id]);
+
+            return true;
+        });
     }
 
     /** Le joueur est-il encore dans une room qui n'est pas finie ? */

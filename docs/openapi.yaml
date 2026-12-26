@@ -200,15 +200,16 @@ paths:
       tags: [Profil]
       summary: Supprimer mon compte (RGPD)
       description: |
-        Supprime le compte et ses sessions. Avec le schéma actuel (ON DELETE CASCADE), ses participations et ses scores
-        sont aussi supprimés. Anonymiser le compte plutôt que le supprimer, pour garder l'historique des autres joueurs,
-        est une évolution possible.
+        Anonymise le compte (SKO-40) : le pseudo devient « Joueur supprimé », le mot de passe et toutes les sessions
+        sont effacés (connexion impossible), l'ancien pseudo est libéré. Les parties, manches et scores restent,
+        pour que l'historique et les classements des autres joueurs restent justes. Refusé tant que le joueur est
+        dans une room active : il doit d'abord la quitter.
       responses:
-        '204': { description: 'Compte supprimé' }
+        '204': { description: 'Compte anonymisé' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
         '409':
-          description: Le joueur est dans une partie en cours (`IN_GAME`)
+          description: Le joueur est dans une room active, en attente ou en cours (`IN_GAME`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

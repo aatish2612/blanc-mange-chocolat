@@ -128,14 +128,13 @@ final class CompteController
     {
         $id = self::userId($request);
 
-        // Supprimer un joueur au milieu d'une room casserait la partie des autres :
-        // il doit d'abord la quitter (POST /api/rooms/{id}/leave).
-        if ($this->joueurs->isInActiveRoom($id)) {
+        // Le compte est anonymisé, pas effacé : ses parties restent pour les autres joueurs
+        // (voir JoueurRepository::anonymize). Ses sessions sont fermées : le jeton devient invalide.
+        // Un joueur dans une room active doit d'abord la quitter (POST /api/rooms/{id}/leave) :
+        // le faire disparaître en pleine partie bloquerait la manche en cours.
+        if (!$this->joueurs->anonymize($id)) {
             throw new HttpException(409, 'IN_GAME', 'Quittez d\'abord votre room avant de supprimer votre compte');
         }
-
-        // Les sessions sont supprimées avec le joueur (ON DELETE CASCADE) : le jeton devient invalide.
-        $this->joueurs->delete($id);
 
         return new Response(204, '');
     }
