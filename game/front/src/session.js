@@ -38,6 +38,10 @@ export function creerSession(stockage) {
     // Sert à proposer « Retourner dans ma salle » quand le joueur revient au salon.
     entrerDansSalle: (_, salleId) => ({ salleId }),
     sortirDeSalle: () => ({ salleId: null }),
+    // Après PATCH /api/me : sans ça, l'en-tête garderait l'ancien pseudo ou l'ancien avatar.
+    majJoueur: ({ joueur }, profil) => ({
+      joueur: { ...joueur, id: profil.id ?? joueur.id, pseudo: profil.pseudo ?? joueur.pseudo, avatar: profil.avatar ?? joueur.avatar },
+    }),
   });
 
   // Un seul endroit écrit dans le stockage : il ne peut pas être en retard sur le store.
@@ -67,7 +71,7 @@ export function creerSession(stockage) {
  * contrôle, « //site-pirate.fr » enverrait le joueur ailleurs juste après sa connexion.
  */
 export function suiteSure(suite) {
-  return typeof suite === 'string' && /^\/(salon|creer|salle\/\d+|rejoindre\/[A-Za-z0-9]{6})$/.test(suite)
+  return typeof suite === 'string' && /^\/(salon|creer|avatar|salle\/\d+|rejoindre\/[A-Za-z0-9]{6})$/.test(suite)
     ? suite
     : '/salon';
 }

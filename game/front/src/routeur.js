@@ -7,6 +7,7 @@
 import { createRouter } from './framework.js';
 import { session } from './services.js';
 import { suiteSure } from './session.js';
+import { PageAvatar } from './pages/PageAvatar.js';
 import { PageConnexion } from './pages/PageConnexion.js';
 import { PageCreer } from './pages/PageCreer.js';
 import { PageIntrouvable } from './pages/PageIntrouvable.js';
@@ -26,6 +27,7 @@ export const routeur = createRouter({
       guard: ({ query }) => !session.estConnecte || suiteSure(query.suite),
       meta: { titre: 'Connexion' },
     },
+    { path: '/avatar', component: PageAvatar, guard: connecte, meta: { titre: 'Choisis ton avatar', entete: true } },
     { path: '/salon', component: PageSalon, guard: connecte, meta: { titre: 'Salon', entete: true } },
     { path: '/creer', component: PageCreer, guard: connecte, meta: { titre: 'Créer une partie', entete: true } },
     { path: '/rejoindre/:code', component: PageRejoindre, guard: connecte, meta: { titre: 'Rejoindre', entete: true } },

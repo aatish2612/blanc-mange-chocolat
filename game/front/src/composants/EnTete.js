@@ -41,8 +41,9 @@ export class EnTete extends Component {
         total !== null && h('span', { className: 'c-badge' }, icone('joueurs'),
           String(total), h('span', { className: 'j-entete__detail' }, `${total > 1 ? 'joueurs' : 'joueur'} en ligne`))),
       h('div', { className: 'j-entete__joueur' },
-        joueur && avatar(joueur),
-        joueur && h('strong', null, joueur.pseudo)),
+        // Clic sur son avatar : on peut le changer (sauf pendant une partie, voir PageAvatar).
+        joueur && h('a', { href: '/avatar', 'data-link': true, className: 'j-entete__profil', 'aria-label': `Changer d'avatar (${joueur.pseudo})` },
+          avatar(joueur), h('strong', null, joueur.pseudo))),
       bouton({ texte: 'Se déconnecter', icone: 'sortie', variante: 'c-button--ghost j-entete__sortie', onClick: this.deconnecter }),
     );
   }
