@@ -1,0 +1,308 @@
+{
+  "id": "bmcRecapLundi001",
+  "name": "BMC - Récapitulatif du lundi",
+  "nodes": [
+    {
+      "id": "394b067f-1b25-530d-b02a-84ef18f05d7a",
+      "name": "Note Automatisation 2 : récapitulatif du lundi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -240
+      ],
+      "parameters": {
+        "content": "## Automatisation 2 : récapitulatif du lundi\nDéclencheur : lundi 9 h. Condition : il s'est passé quelque chose. Action : un e-mail à l'équipe.\n\nPas d'interrogation de l'API : les chiffres sont arrivés au fil de l'eau par les webhooks.",
+        "width": 900,
+        "height": 190
+      }
+    },
+    {
+      "id": "72993d1f-6d6e-5cb0-89a5-e5130f3d9350",
+      "name": "Chaque lundi à 9 h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d18a210c-d375-5e9a-95be-b1dab35182b7",
+      "name": "Créer la table si besoin",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "bmc_evenements",
+        "columns": {
+          "column": [
+            {
+              "name": "evenement_id",
+              "type": "string"
+            },
+            {
+              "name": "type",
+              "type": "string"
+            },
+            {
+              "name": "survenu_a",
+              "type": "date"
+            },
+            {
+              "name": "statut",
+              "type": "string"
+            },
+            {
+              "name": "duree_s",
+              "type": "number"
+            },
+            {
+              "name": "manches",
+              "type": "number"
+            },
+            {
+              "name": "nb_joueurs",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "f611a569-d6f4-50e9-b374-d79ad33b9e1d",
+      "name": "Effacer après 35 jours",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "bmc_evenements"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "survenu_a",
+              "condition": "lt",
+              "keyValue": "={{ $now.minus({ days: 35 }).toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "notes": "On ne garde que le nécessaire (RGPD, sobriété)."
+    },
+    {
+      "id": "7cf869bf-648d-5d61-b3db-dbfbe3fbdf39",
+      "name": "Lire les 7 derniers jours",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "bmc_evenements"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "survenu_a",
+              "condition": "gte",
+              "keyValue": "={{ $now.minus({ days: 7 }).toISO() }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "fcd8b8bf-f73a-531a-a16f-a2a86f870adc",
+      "name": "Calculer les totaux",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// S'il n'y a aucune ligne, n8n transmet un élément vide : on l'écarte.\nconst lignes = $input.all().map((l) => l.json).filter((l) => l.evenement_id);\nconst parties = lignes.filter((l) => l.type === 'partie.terminee');\nconst finies = parties.filter((p) => p.statut === 'terminee');\nconst somme = (champ) => finies.reduce((total, p) => total + Number(p[champ] ?? 0), 0);\n\nreturn [{ json: {\n  evenements: lignes.length,\n  finies: finies.length,\n  abandonnees: parties.length - finies.length,\n  manches: somme('manches'),\n  // Pas de division par zéro quand aucune partie n'est allée au bout.\n  duree_moyenne_min: finies.length ? Math.round(somme('duree_s') / finies.length / 60) : 0,\n  inscrits: lignes.filter((l) => l.type === 'joueur.inscrit').length,\n} }];"
+      }
+    },
+    {
+      "id": "fc9f8d0b-1e7e-5801-aa67-63cf390fba61",
+      "name": "De l'activité ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "21da0a00-e6af-51af-9279-a38b69af87df",
+              "leftValue": "={{ $json.evenements }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "925c0fb1-67aa-5ddf-8311-8c27efad96c6",
+      "name": "Envoyer à l'équipe",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        -20
+      ],
+      "parameters": {
+        "fromEmail": "n8n@bmc.local",
+        "toEmail": "moderation@bmc.local",
+        "subject": "=Récapitulatif de la semaine : {{ $json.finies }} partie(s) terminée(s)",
+        "emailFormat": "text",
+        "text": "=Les 7 derniers jours sur Blanc Mangé Chocolat :\n\n- Parties terminées : {{ $json.finies }}\n- Parties abandonnées : {{ $json.abandonnees }}\n- Manches jouées : {{ $json.manches }}\n- Durée moyenne d'une partie : {{ $json.duree_moyenne_min }} min\n- Nouveaux joueurs (comptes et invités) : {{ $json.inscrits }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "bmcCredSmtp00001",
+          "name": "BMC - Boîte mail"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Chaque lundi à 9 h": {
+      "main": [
+        [
+          {
+            "node": "Créer la table si besoin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Créer la table si besoin": {
+      "main": [
+        [
+          {
+            "node": "Effacer après 35 jours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Effacer après 35 jours": {
+      "main": [
+        [
+          {
+            "node": "Lire les 7 derniers jours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les 7 derniers jours": {
+      "main": [
+        [
+          {
+            "node": "Calculer les totaux",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer les totaux": {
+      "main": [
+        [
+          {
+            "node": "De l'activité ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "De l'activité ?": {
+      "main": [
+        [
+          {
+            "node": "Envoyer à l'équipe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  },
+  "pinData": {},
+  "active": false
+}

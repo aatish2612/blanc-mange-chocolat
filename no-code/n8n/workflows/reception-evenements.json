@@ -1,0 +1,780 @@
+{
+  "id": "bmcReception0001",
+  "name": "BMC - Réception des événements",
+  "nodes": [
+    {
+      "id": "6bb90614-1100-5118-9417-4e535bb659a0",
+      "name": "Note 1. Vérifier",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -240
+      ],
+      "parameters": {
+        "content": "## 1. Vérifier\nL'URL est publique : on refait la signature avec notre secret avant de croire le message (contrat, section 5).",
+        "width": 900,
+        "height": 460
+      }
+    },
+    {
+      "id": "c174f03b-7212-55f8-8670-361e69495c5d",
+      "name": "Note 2. Trier",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Trier\nUn événement déjà vu (réessai) est ignoré, puis chaque type part vers sa branche.",
+        "width": 460,
+        "height": 460
+      }
+    },
+    {
+      "id": "e0a8b49f-4469-5359-8ede-c4da7a56d1a5",
+      "name": "Note Automatisation 1 : carte signalée",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        -420
+      ],
+      "parameters": {
+        "content": "## Automatisation 1 : carte signalée\nDéclencheur : signalement. Condition : 3 signalements ouverts ou plus. Action : masquer la carte et prévenir le modérateur.",
+        "width": 1140,
+        "height": 500
+      }
+    },
+    {
+      "id": "d38495e6-7132-568a-932c-a3bdcfa7e0e5",
+      "name": "Note Statistiques pour le récapitulatif du lundi",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        120
+      ],
+      "parameters": {
+        "content": "## Statistiques pour le récapitulatif du lundi\nOn garde des chiffres, jamais les pseudos.",
+        "width": 700,
+        "height": 300
+      }
+    },
+    {
+      "id": "f6bd8016-13a8-535e-92ad-1dbca07d6543",
+      "name": "Événement du jeu",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bmc",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "6b1f7f5e-2c0a-4a0e-9d2b-0b6d3c1e8a01"
+    },
+    {
+      "id": "c863b168-1508-57a9-864f-967c6d5a9e1c",
+      "name": "Préparer le message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// La signature porte sur les octets EXACTS reçus : on lit le corps brut,\n// pas le JSON déjà décodé par n8n (l'ordre ou les accents pourraient changer).\nconst h = $input.first().json.headers;\nconst brut = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst horodatage = h['x-bmc-timestamp'] ?? '';\nreturn [{ json: { brut, horodatage, signature: h['x-bmc-signature'] ?? '', message: `${horodatage}.${brut}` } }];"
+      }
+    },
+    {
+      "id": "9ffe4e9f-1624-5d87-9284-aca55915f371",
+      "name": "Calculer la signature attendue",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.message }}",
+        "dataPropertyName": "attendue",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "bmcCredWebhook01",
+          "name": "BMC - Secret des webhooks"
+        }
+      }
+    },
+    {
+      "id": "28369ed7-7455-5d4e-856a-7cfdba9dd5ad",
+      "name": "Comparer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const { brut, horodatage, signature, attendue } = $input.first().json;\n\n// 1. Anti-rejeu : on refuse un message envoyé il y a plus de 5 minutes.\nconst recent = /^\\d+$/.test(horodatage) && Math.abs(Date.now() / 1000 - Number(horodatage)) <= 300;\n\n// 2. Comparaison sans s'arrêter à la première différence : le temps de réponse\n//    ne doit pas indiquer combien de caractères sont bons.\nconst a = 'v1=' + attendue;\nlet ecart = a.length ^ signature.length;\nfor (let i = 0; i < a.length; i++) ecart |= a.charCodeAt(i) ^ (signature.charCodeAt(i) || 0);\n\nif (!recent || ecart !== 0) return [{ json: { valide: false } }];\nreturn [{ json: { valide: true, evenement: JSON.parse(brut) } }];"
+      }
+    },
+    {
+      "id": "14db8953-270f-523c-bf22-7464e7206941",
+      "name": "Signature valide ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7cd0ac0a-f681-5809-8687-ea943a67841f",
+              "leftValue": "={{ $json.valide }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "45013029-4867-5b3b-9d7e-248f7e24158e",
+      "name": "Répondre 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -40
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"recu\":true}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "notes": "On répond tout de suite : l'API n'attend pas la fin des actions."
+    },
+    {
+      "id": "a60b79c5-98cf-555a-bf2f-1bbcfacb6a22",
+      "name": "Répondre 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        280
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"code\":\"INVALID_SIGNATURE\"}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "08137838-a7fa-5ec5-9ae2-8d8798541cbf",
+      "name": "Ignorer les doublons",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        -40
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.evenement.id }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "52bef59c-dfc8-5da4-9a19-31ace6cf2c9f",
+      "name": "Quel événement ?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1420,
+        -40
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c3ff5cba-3095-534f-96a5-b259b352af68",
+                    "leftValue": "={{ $json.evenement.type }}",
+                    "rightValue": "carte.signalee",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "carte signalée"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4cafb0ac-2df5-5786-8425-759047ea8850",
+                    "leftValue": "={{ $json.evenement.type }}",
+                    "rightValue": "partie.terminee",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "partie terminée"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "72cccf5e-7632-5b6c-b9ec-4ffc9a81b392",
+                    "leftValue": "={{ $json.evenement.type }}",
+                    "rightValue": "joueur.inscrit",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "joueur inscrit"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "826ab16d-d874-5fc0-96da-6b9faf5b39a4",
+      "name": "3 signalements ou plus ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1640,
+        -240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "73ff4ba4-d078-5826-9726-a6c9b4cd990b",
+              "leftValue": "={{ $json.evenement.donnees.signalements_ouverts }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ccae1214-8144-598e-a190-e690446e0995",
+      "name": "Préparer le masquage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        -240
+      ],
+      "parameters": {
+        "jsCode": "// La réponse de l'API dira si la carte a bien été masquée.\nconst carte = $input.first().json.evenement.donnees.carte;\nreturn [{ json: {\n  methode: 'PUT',\n  chemin: `/api/admin/cards/${carte.id}/moderation`,\n  corps: JSON.stringify({ decision: 'masquer' }),\n} }];"
+      }
+    },
+    {
+      "id": "f865d0ab-39a6-52a0-b8e3-c33182da2f85",
+      "name": "Masquer la carte",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2080,
+        -240
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bmcAppelAdmin001"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "methode": "={{ $json.methode }}",
+            "chemin": "={{ $json.chemin }}",
+            "corps": "={{ $json.corps }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "methode",
+              "displayName": "methode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chemin",
+              "displayName": "chemin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "corps",
+              "displayName": "corps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "075ead8c-7e35-5430-a853-c09f0a1fbe73",
+      "name": "Prévenir le modérateur",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2360,
+        -320
+      ],
+      "parameters": {
+        "fromEmail": "n8n@bmc.local",
+        "toEmail": "moderation@bmc.local",
+        "subject": "=Carte n° {{ $json.carte_id }} masquée automatiquement",
+        "emailFormat": "text",
+        "text": "=La carte n° {{ $json.carte_id }} a reçu {{ $('3 signalements ou plus ?').item.json.evenement.donnees.signalements_ouverts }} signalements : elle vient d'être masquée.\n\nDernier motif : {{ $('3 signalements ou plus ?').item.json.evenement.donnees.motif }}\n\nLe texte de la carte n'est pas dans ce message, pour ne pas vous l'imposer.\nLes autres cartes signalées sont dans l'outil de modération : http://localhost:5678/form/moderation",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "bmcCredSmtp00001",
+          "name": "BMC - Boîte mail"
+        }
+      }
+    },
+    {
+      "id": "2262240c-42ad-52cf-a157-a96b802cc0f4",
+      "name": "Prévenir de l'échec",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2360,
+        -120
+      ],
+      "parameters": {
+        "fromEmail": "n8n@bmc.local",
+        "toEmail": "moderation@bmc.local",
+        "subject": "=À traiter : la carte n° {{ $('3 signalements ou plus ?').item.json.evenement.donnees.carte.id }} n'a pas pu être masquée",
+        "emailFormat": "text",
+        "text": "=La carte n° {{ $('3 signalements ou plus ?').item.json.evenement.donnees.carte.id }} a dépassé 3 signalements, mais l'API n'a pas répondu correctement.\n\nElle est toujours visible dans le jeu. À traiter à la main : http://localhost:5678/form/moderation",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "bmcCredSmtp00001",
+          "name": "BMC - Boîte mail"
+        }
+      }
+    },
+    {
+      "id": "d18a210c-d375-5e9a-95be-b1dab35182b7",
+      "name": "Créer la table si besoin",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1640,
+        240
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "bmc_evenements",
+        "columns": {
+          "column": [
+            {
+              "name": "evenement_id",
+              "type": "string"
+            },
+            {
+              "name": "type",
+              "type": "string"
+            },
+            {
+              "name": "survenu_a",
+              "type": "date"
+            },
+            {
+              "name": "statut",
+              "type": "string"
+            },
+            {
+              "name": "duree_s",
+              "type": "number"
+            },
+            {
+              "name": "manches",
+              "type": "number"
+            },
+            {
+              "name": "nb_joueurs",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "569799da-486c-522d-9b6f-43c717bb9e29",
+      "name": "Garder les chiffres",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1860,
+        240
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "bmc_evenements"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "evenement_id": "={{ $('Quel événement ?').item.json.evenement.id }}",
+            "type": "={{ $('Quel événement ?').item.json.evenement.type }}",
+            "survenu_a": "={{ $('Quel événement ?').item.json.evenement.cree_a }}",
+            "statut": "={{ $('Quel événement ?').item.json.evenement.donnees.statut ?? null }}",
+            "duree_s": "={{ $('Quel événement ?').item.json.evenement.donnees.duree_s ?? null }}",
+            "manches": "={{ $('Quel événement ?').item.json.evenement.donnees.manches_jouees ?? null }}",
+            "nb_joueurs": "={{ $('Quel événement ?').item.json.evenement.donnees.classement?.length ?? null }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "evenement_id",
+              "displayName": "evenement_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "type",
+              "displayName": "type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "survenu_a",
+              "displayName": "survenu_a",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "date",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duree_s",
+              "displayName": "duree_s",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "manches",
+              "displayName": "manches",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nb_joueurs",
+              "displayName": "nb_joueurs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Événement du jeu": {
+      "main": [
+        [
+          {
+            "node": "Préparer le message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer le message": {
+      "main": [
+        [
+          {
+            "node": "Calculer la signature attendue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer la signature attendue": {
+      "main": [
+        [
+          {
+            "node": "Comparer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comparer": {
+      "main": [
+        [
+          {
+            "node": "Signature valide ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valide ?": {
+      "main": [
+        [
+          {
+            "node": "Répondre 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Répondre 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Répondre 200": {
+      "main": [
+        [
+          {
+            "node": "Ignorer les doublons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignorer les doublons": {
+      "main": [
+        [
+          {
+            "node": "Quel événement ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quel événement ?": {
+      "main": [
+        [
+          {
+            "node": "3 signalements ou plus ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Créer la table si besoin",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Créer la table si besoin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Créer la table si besoin": {
+      "main": [
+        [
+          {
+            "node": "Garder les chiffres",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 signalements ou plus ?": {
+      "main": [
+        [
+          {
+            "node": "Préparer le masquage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer le masquage": {
+      "main": [
+        [
+          {
+            "node": "Masquer la carte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Masquer la carte": {
+      "main": [
+        [
+          {
+            "node": "Prévenir le modérateur",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prévenir de l'échec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  },
+  "pinData": {},
+  "active": false
+}

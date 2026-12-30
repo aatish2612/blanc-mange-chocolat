@@ -1,0 +1,264 @@
+{
+  "id": "bmcAppelAdmin001",
+  "name": "BMC - Appel admin signé",
+  "nodes": [
+    {
+      "id": "d789f01b-8a78-5a06-ab52-39ea4eb5eedb",
+      "name": "Note Appel admin signé",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -220
+      ],
+      "parameters": {
+        "content": "## Appel admin signé\nSous-workflow partagé : les autres workflows l'appellent au lieu de recopier le calcul de signature.\n\nSignature = HMAC-SHA256(secret, horodatage.MÉTHODE.chemin.corps), contrat section 6.3.",
+        "width": 560,
+        "height": 180
+      }
+    },
+    {
+      "id": "9bb82bdd-1163-5ae9-87c0-2318ebc3b7f6",
+      "name": "Appelé par un autre workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "methode"
+            },
+            {
+              "name": "chemin"
+            },
+            {
+              "name": "corps"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c863b168-1508-57a9-864f-967c6d5a9e1c",
+      "name": "Préparer le message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Le message signé contient l'heure, la méthode et le chemin : une signature copiée\n// ne peut servir ni plus tard, ni pour une autre carte.\nconst { methode, chemin, corps } = $input.first().json;\nconst horodatage = String(Math.floor(Date.now() / 1000));\nreturn [{ json: { methode, chemin, corps: corps ?? '', horodatage,\n  message: `${horodatage}.${methode}.${chemin}.${corps ?? ''}` } }];"
+      }
+    },
+    {
+      "id": "efce5bcf-023f-5542-8dec-8c6ab3fcf6ae",
+      "name": "Signer",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.message }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "bmcCredSignAdm01",
+          "name": "BMC - Secret de signature admin"
+        }
+      }
+    },
+    {
+      "id": "fdf24f59-db71-531b-8119-88158225970f",
+      "name": "Un corps à envoyer ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bc03323e-1ad2-5be3-8fed-c96b97cd18af",
+              "leftValue": "={{ $json.corps }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3d0bc3cb-d0fb-5e8e-958f-b6d58049b1c1",
+      "name": "Écrire dans l'API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "method": "={{ $json.methode }}",
+        "url": "={{ 'http://api:8000' + $json.chemin }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-BMC-Timestamp",
+              "value": "={{ $json.horodatage }}"
+            },
+            {
+              "name": "X-BMC-Signature",
+              "value": "={{ 'v1=' + $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.corps }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bmcCredAdminKey1",
+          "name": "BMC - Clé admin"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Corps envoyé en mode Raw : ce sont exactement les octets signés. Rejouer est sans risque, les routes admin sont idempotentes."
+    },
+    {
+      "id": "812a7510-245d-5667-bbe8-7749413fd283",
+      "name": "Lire dans l'API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "method": "={{ $json.methode }}",
+        "url": "={{ 'http://api:8000' + $json.chemin }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-BMC-Timestamp",
+              "value": "={{ $json.horodatage }}"
+            },
+            {
+              "name": "X-BMC-Signature",
+              "value": "={{ 'v1=' + $json.signature }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bmcCredAdminKey1",
+          "name": "BMC - Clé admin"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notes": "Nœud séparé : avec l'option Body activée, n8n envoie un contenu même quand le corps est vide, et l'API le refuse."
+    }
+  ],
+  "connections": {
+    "Appelé par un autre workflow": {
+      "main": [
+        [
+          {
+            "node": "Préparer le message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer le message": {
+      "main": [
+        [
+          {
+            "node": "Signer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signer": {
+      "main": [
+        [
+          {
+            "node": "Un corps à envoyer ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Un corps à envoyer ?": {
+      "main": [
+        [
+          {
+            "node": "Écrire dans l'API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lire dans l'API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  },
+  "pinData": {},
+  "active": false
+}

@@ -24,6 +24,8 @@ Le jeu de cartes de secours est chargé à chaque lancement (il faut des cartes 
 Données de démonstration (60 joueurs, 1 000 parties terminées, environ 30 s) : `docker compose run --rm migrate seed`.
 Modèle de données : `docs/modele-donnees.md`.
 
+Outils internes no code (n8n, modération, fausse boîte mail) : `docker compose --profile n8n up --build`, après avoir rempli les secrets de `.env`. Voir `docs/no-code.md`.
+
 Tests :
 
 ```bash
@@ -54,6 +56,7 @@ frameworks/js    framework front (aucune notion du jeu)
 frameworks/sass  framework de styles (aucune notion du jeu)
 game/api         application PHP du jeu
 game/front       application JS du jeu
+no-code/n8n      workflows n8n et leur import (outils internes)
 demo-app/        mini-application qui prouve la généricité des frameworks
 docs/adr         décisions d'architecture
 docs/ai-journal  journal des sessions IA

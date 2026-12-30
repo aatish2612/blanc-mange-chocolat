@@ -1,0 +1,484 @@
+{
+  "id": "bmcModeration001",
+  "name": "BMC - Outil de modération",
+  "nodes": [
+    {
+      "id": "04e455c5-f5d0-5079-879e-49f68807b46b",
+      "name": "Note Outil interne : modérer les cartes signalées",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -280
+      ],
+      "parameters": {
+        "content": "## Outil interne : modérer les cartes signalées\nLa liste ne montre que des numéros. Le texte d'une carte n'apparaît qu'une fois choisie, une seule à la fois : le modérateur n'est pas exposé à tout d'un coup.",
+        "width": 900,
+        "height": 190
+      }
+    },
+    {
+      "id": "20e86b3d-7061-5a71-becf-c2f392eaa483",
+      "name": "Ouvrir la modération",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Modération des cartes",
+        "formDescription": "Cartes signalées par les joueurs. Les textes peuvent être choquants : ils s'affichent un par un, seulement quand vous choisissez une carte.",
+        "formFields": {
+          "values": []
+        },
+        "options": {
+          "path": "moderation",
+          "buttonLabel": "Voir les cartes signalées",
+          "appendAttribution": false,
+          "customCss": "/* Couleurs par défaut de n8n trop claires : contraste porté à 4,5 ou plus (RGAA 3.2). */\n:root {\n  --color-header: #2b2b2b;\n  --color-label: #2b2b2b;\n  --color-input-text: #2b2b2b;\n  --color-link: #4a4a4a;\n  --color-submit-btn-bg: #9c2f1f;\n  --color-required: #9c2f1f;\n  --color-error: #b3121f;\n}\n.header p {\n  color: #4a4a4a;\n}\n"
+        }
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "bmcCredModerat01",
+          "name": "BMC - Compte modérateur"
+        }
+      },
+      "webhookId": "6b1f7f5e-2c0a-4a0e-9d2b-0b6d3c1e8a02"
+    },
+    {
+      "id": "cca0f82b-266d-5cc0-86b3-c56c764088ae",
+      "name": "Préparer la lecture",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { methode: 'GET', chemin: '/api/admin/reports?statut=ouvert', corps: '' } }];"
+      }
+    },
+    {
+      "id": "b2e58d3f-77bd-5e23-9617-e1f200e041fa",
+      "name": "Lire les signalements",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bmcAppelAdmin001"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "methode": "={{ $json.methode }}",
+            "chemin": "={{ $json.chemin }}",
+            "corps": "={{ $json.corps }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "methode",
+              "displayName": "methode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chemin",
+              "displayName": "chemin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "corps",
+              "displayName": "corps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5be58966-cec9-5340-a196-6539b9961f98",
+      "name": "Des cartes à traiter ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        -20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a0a334ec-de3e-5ee6-ae6a-f0f482e84e35",
+              "leftValue": "={{ $json.items.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c2d7698e-2e6a-542d-8149-163af79d994c",
+      "name": "Choisir une carte",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        -120
+      ],
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify([{ fieldLabel: 'Carte', fieldType: 'dropdown', requiredField: true, fieldOptions: { values: $json.items.map((i) => ({ option: `Carte n° ${i.carte.id} (signalements : ${i.signalements})` })) } }]) }}",
+        "options": {
+          "formTitle": "Choisir une carte",
+          "formDescription": "Les plus signalées sont en premier.",
+          "buttonLabel": "Afficher cette carte",
+          "customCss": "/* Couleurs par défaut de n8n trop claires : contraste porté à 4,5 ou plus (RGAA 3.2). */\n:root {\n  --color-header: #2b2b2b;\n  --color-label: #2b2b2b;\n  --color-input-text: #2b2b2b;\n  --color-link: #4a4a4a;\n  --color-submit-btn-bg: #9c2f1f;\n  --color-required: #9c2f1f;\n  --color-error: #b3121f;\n}\n.header p {\n  color: #4a4a4a;\n}\n"
+        }
+      }
+    },
+    {
+      "id": "561cc198-1d13-5f9f-aa28-1f2463b78d0e",
+      "name": "Retrouver la carte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "const id = Number($input.first().json['Carte'].match(/n° (\\d+)/)[1]);\nconst choix = $('Lire les signalements').first().json.items.find((i) => i.carte.id === id);\n\n// Le texte vient d'un joueur ou de l'IA : on neutralise le HTML avant de l'afficher (XSS).\nconst echappe = choix.carte.texte.replace(/[&<>\"']/g, (c) => `&#${c.charCodeAt(0)};`);\nreturn [{ json: { id, signalements: choix.signalements, texte: echappe } }];"
+      }
+    },
+    {
+      "id": "55c58cab-f432-5cf9-9185-91b7d5f4d78b",
+      "name": "Décider",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify([{ fieldLabel: 'Décision', fieldType: 'dropdown', requiredField: true, fieldOptions: { values: [{ option: 'Masquer la carte' }, { option: 'Garder la carte' }] } }]) }}",
+        "options": {
+          "formTitle": "=Carte n° {{ $json.id }}",
+          "formDescription": "=Texte : « {{ $json.texte }} »\nSignalements ouverts : {{ $json.signalements }}",
+          "buttonLabel": "Enregistrer la décision",
+          "customCss": "/* Couleurs par défaut de n8n trop claires : contraste porté à 4,5 ou plus (RGAA 3.2). */\n:root {\n  --color-header: #2b2b2b;\n  --color-label: #2b2b2b;\n  --color-input-text: #2b2b2b;\n  --color-link: #4a4a4a;\n  --color-submit-btn-bg: #9c2f1f;\n  --color-required: #9c2f1f;\n  --color-error: #b3121f;\n}\n.header p {\n  color: #4a4a4a;\n}\n"
+        }
+      }
+    },
+    {
+      "id": "7d5519a2-1f79-5858-b6ac-a577fbd04af2",
+      "name": "Préparer la décision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "// L'API parle de « masquer » ou « rejeter » (rejeter le signalement = garder la carte).\nconst decision = $input.first().json['Décision'] === 'Masquer la carte' ? 'masquer' : 'rejeter';\nconst id = $('Retrouver la carte').first().json.id;\nreturn [{ json: { methode: 'PUT', chemin: `/api/admin/cards/${id}/moderation`, corps: JSON.stringify({ decision }) } }];"
+      }
+    },
+    {
+      "id": "8821102a-118f-576d-bdfc-593842823cda",
+      "name": "Enregistrer la décision",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        -120
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "bmcAppelAdmin001"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "methode": "={{ $json.methode }}",
+            "chemin": "={{ $json.chemin }}",
+            "corps": "={{ $json.corps }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "methode",
+              "displayName": "methode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chemin",
+              "displayName": "chemin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "corps",
+              "displayName": "corps",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "32c848eb-24ef-5be3-bf4c-25744e552f56",
+      "name": "Fin : décision enregistrée",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        -200
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Décision enregistrée",
+        "completionMessage": "=Carte n° {{ $json.carte_id }} : {{ $json.decision === 'masquer' ? 'masquée' : 'gardée' }}. Signalements traités : {{ $json.signalements_traites }}.",
+        "options": {
+          "customCss": "/* Couleurs par défaut de n8n trop claires : contraste porté à 4,5 ou plus (RGAA 3.2). */\n:root {\n  --color-header: #2b2b2b;\n  --color-label: #2b2b2b;\n  --color-input-text: #2b2b2b;\n  --color-link: #4a4a4a;\n  --color-submit-btn-bg: #9c2f1f;\n  --color-required: #9c2f1f;\n  --color-error: #b3121f;\n}\n.header p {\n  color: #4a4a4a;\n}\n"
+        }
+      }
+    },
+    {
+      "id": "e1abda1d-6bee-5f7e-83fb-92aadaf92148",
+      "name": "Fin : décision non enregistrée",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        20
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Décision non enregistrée",
+        "completionMessage": "L'API n'a pas répondu correctement. La carte n'a pas changé, réessayez dans un instant.",
+        "options": {
+          "customCss": "/* Couleurs par défaut de n8n trop claires : contraste porté à 4,5 ou plus (RGAA 3.2). */\n:root {\n  --color-header: #2b2b2b;\n  --color-label: #2b2b2b;\n  --color-input-text: #2b2b2b;\n  --color-link: #4a4a4a;\n  --color-submit-btn-bg: #9c2f1f;\n  --color-required: #9c2f1f;\n  --color-error: #b3121f;\n}\n.header p {\n  color: #4a4a4a;\n}\n"
+        }
+      }
+    },
+    {
+      "id": "2be15194-a033-57d3-9651-6ede667ac4c3",
+      "name": "Fin : rien à traiter",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        80
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Rien à traiter",
+        "completionMessage": "Aucune carte signalée en attente.",
+        "options": {
+          "customCss": "/* Couleurs par défaut de n8n trop claires : contraste porté à 4,5 ou plus (RGAA 3.2). */\n:root {\n  --color-header: #2b2b2b;\n  --color-label: #2b2b2b;\n  --color-input-text: #2b2b2b;\n  --color-link: #4a4a4a;\n  --color-submit-btn-bg: #9c2f1f;\n  --color-required: #9c2f1f;\n  --color-error: #b3121f;\n}\n.header p {\n  color: #4a4a4a;\n}\n"
+        }
+      }
+    },
+    {
+      "id": "38a1887d-bb29-5fa2-9fd5-9406b1974434",
+      "name": "Fin : API injoignable",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        660,
+        240
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Liste indisponible",
+        "completionMessage": "L'API n'a pas répondu correctement. Réessayez dans un instant.",
+        "options": {
+          "customCss": "/* Couleurs par défaut de n8n trop claires : contraste porté à 4,5 ou plus (RGAA 3.2). */\n:root {\n  --color-header: #2b2b2b;\n  --color-label: #2b2b2b;\n  --color-input-text: #2b2b2b;\n  --color-link: #4a4a4a;\n  --color-submit-btn-bg: #9c2f1f;\n  --color-required: #9c2f1f;\n  --color-error: #b3121f;\n}\n.header p {\n  color: #4a4a4a;\n}\n"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ouvrir la modération": {
+      "main": [
+        [
+          {
+            "node": "Préparer la lecture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer la lecture": {
+      "main": [
+        [
+          {
+            "node": "Lire les signalements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les signalements": {
+      "main": [
+        [
+          {
+            "node": "Des cartes à traiter ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fin : API injoignable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Des cartes à traiter ?": {
+      "main": [
+        [
+          {
+            "node": "Choisir une carte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fin : rien à traiter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choisir une carte": {
+      "main": [
+        [
+          {
+            "node": "Retrouver la carte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrouver la carte": {
+      "main": [
+        [
+          {
+            "node": "Décider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Décider": {
+      "main": [
+        [
+          {
+            "node": "Préparer la décision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer la décision": {
+      "main": [
+        [
+          {
+            "node": "Enregistrer la décision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enregistrer la décision": {
+      "main": [
+        [
+          {
+            "node": "Fin : décision enregistrée",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fin : décision non enregistrée",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  },
+  "pinData": {},
+  "active": false
+}

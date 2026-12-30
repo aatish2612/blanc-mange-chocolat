@@ -46,6 +46,7 @@ frameworks/
 game/
   api/        # application PHP du jeu (contrôleurs, services, règles, repositories)
   front/      # application JS du jeu (pages, composants du jeu, styles du jeu)
+no-code/n8n/  # workflows n8n exportés (sans secret), script d'import, démo
 demo-app/     # mini-application de preuve de généricité (< 300 lignes)
 docs/
   adr/        # décisions d'architecture (ADR-01…)

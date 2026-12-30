@@ -108,6 +108,57 @@ services:
       styles:
         condition: service_healthy
 
+  # --- Outils internes no code (SKO-38) : docker compose --profile n8n up ---
+  # Dans un profil à part : le jeu se lance sans eux, et l'image n8n est lourde (environ 2 Go).
+
+  # Importe les secrets et les workflows, puis s'arrête (même principe que « migrate »).
+  n8n-import:
+    image: n8nio/n8n:2.49.9
+    profiles: [n8n]
+    environment:
+      # Variables données une par une, sans env_file : n8n utilise lui aussi le nom WEBHOOK_URL,
+      # mais pour sa propre adresse publique. La nôtre casserait ses liens.
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      ADMIN_SIGNING_SECRET: ${ADMIN_SIGNING_SECRET:-}
+      MODERATION_USER: ${MODERATION_USER:-moderation}
+      MODERATION_PASSWORD: ${MODERATION_PASSWORD:-}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./no-code/n8n/workflows:/workflows:ro
+      - ./no-code/n8n/importer.sh:/importer.sh:ro
+    entrypoint: ["sh", "/importer.sh"]
+
+  n8n:
+    image: n8nio/n8n:2.49.9
+    profiles: [n8n]
+    environment:
+      GENERIC_TIMEZONE: Europe/Paris
+      # Historique des exécutions effacé après 7 jours : il contient des pseudos (RGPD).
+      EXECUTIONS_DATA_MAX_AGE: 168
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      # http://localhost sans HTTPS : sinon le navigateur refuse le cookie de connexion.
+      N8N_SECURE_COOKIE: "false"
+      # Par défaut n8n écoute en IPv6 et refuse de démarrer sur une machine sans IPv6.
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+    volumes:
+      - n8n-data:/home/node/.n8n
+    ports:
+      # Accessible depuis cette machine seulement.
+      - "127.0.0.1:5678:5678"
+    depends_on:
+      n8n-import:
+        condition: service_completed_successfully
+
+  # Fausse boîte mail : reçoit les alertes de n8n sans rien envoyer sur Internet.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    profiles: [n8n]
+    ports:
+      - "127.0.0.1:8025:8025"
+
 volumes:
   db-data:
+  n8n-data:
   css:
