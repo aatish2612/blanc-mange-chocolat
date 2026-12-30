@@ -20,7 +20,9 @@ export class PageConnexion extends Component {
     this.setState({ envoi, erreurs: {} });
     try {
       session.ouvrir(await requete());
-      aller(suiteSure(this.props.query.suite), { remplacer: true });
+      // Choix de l'avatar avant d'entrer dans une salle (sinon les autres verraient l'ancien).
+      const suite = suiteSure(this.props.query.suite);
+      aller(`/avatar?suite=${encodeURIComponent(suite)}`, { remplacer: true });
     } catch (erreur) {
       this.setState({ envoi: null, erreurs: this.trierErreur(erreur) });
     }

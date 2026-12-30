@@ -56,3 +56,16 @@ test('FR-05 après la connexion, seules nos pages sont acceptées comme destinat
     assert.equal(suiteSure(piege), '/salon', String(piege));
   }
 });
+
+test('FR-10 majJoueur met à jour l’avatar gardé en session, y compris l’avatar 0', () => {
+  const stockage = fauxStockage();
+  const session = creerSession(stockage);
+  session.ouvrir({ ...REPONSE, joueur: { id: 7, pseudo: 'Lina', avatar: 4 } });
+  session.majJoueur({ id: 7, pseudo: 'Lina', avatar: 0 });
+  assert.equal(session.joueur.avatar, 0);
+  assert.equal(creerSession(stockage).joueur.avatar, 0, 'survit au rechargement');
+});
+
+test('FR-11 suiteSure accepte la page d’avatar', () => {
+  assert.equal(suiteSure('/avatar'), '/avatar');
+});

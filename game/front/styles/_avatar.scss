@@ -1,0 +1,54 @@
+// Choix de l'avatar (SKO-41).
+@use 'charte' as *;
+
+.j-avatars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: space(3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  &__choix {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: space(2);
+    padding: space(3);
+    border: 3px solid color('border-strong');
+    border-radius: 1rem;
+    background: #fff6ea;
+    color: #2b0f07;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+
+    &:hover { transform: translateY(-2px); }
+
+    // Le focus est sur le bouton radio caché : on le montre sur la carte entière.
+    &:has(input:focus-visible) { outline: 3px solid color('focus'); outline-offset: 3px; }
+
+    &--actif {
+      border-color: #f5a623;
+      box-shadow: 0 0 0 3px #f5a623;
+    }
+  }
+
+  &__image { width: 7rem; height: 7rem; border-radius: 50%; object-fit: cover; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .j-avatars__choix { transition: none; }
+}
+
+.j-entete__profil {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  color: inherit;
+  text-decoration: none;
+  border-radius: 999px;
+
+  &:hover strong { text-decoration: underline; }
+  &:focus-visible { outline: 3px solid color('focus'); outline-offset: 3px; }
+}

@@ -63,6 +63,9 @@ export const api = {
   lancer: (id) => appeler('POST', `/rooms/${id}/start`),
   quitter: (id) => appeler('POST', `/rooms/${id}/leave`),
 
+  // Profil (SKO-41) : { avatar: 0..5 } et/ou { pseudo }
+  modifierProfil: (champs) => appeler('PATCH', '/me', { body: champs }),
+
   // Partie (SKO-33)
   main: (id) => appeler('GET', `/rooms/${id}/hand`),
   poser: (id, mancheId, cartes) => appeler('POST', `/rooms/${id}/rounds/${mancheId}/answers`, { body: { cartes } }),

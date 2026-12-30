@@ -57,13 +57,17 @@ export function liste({ id, label, options, valeur, onChange }) {
   );
 }
 
-// Les avatars ne sont pas dans l'API. L'image est choisie d'après l'id du joueur : tout le
-// monde voit donc le même visage pour le même joueur, sans rien enregistrer.
-const NB_AVATARS = 6;
+// Avatar choisi par le joueur (SKO-41) : un numéro de 0 à 5, comme le nom de l'image.
+// Attention, 0 est un avatar valable : on teste « est-ce un entier », jamais « if (avatar) ».
+// Repli sur l'id pour une donnée ancienne qui n'aurait pas encore d'avatar.
+export const NB_AVATARS = 6;
 
-export const avatar = ({ id }, taille = '') =>
+export const numeroAvatar = ({ id, avatar: numero }) =>
+  (Number.isInteger(numero) ? numero : id % NB_AVATARS);
+
+export const avatar = (joueur, taille = '') =>
   h('span', { className: `c-avatar ${taille}`.trim() },
-    h('img', { className: 'c-avatar__image', src: `/assets/avatars/${id % NB_AVATARS}.webp`, alt: '' }));
+    h('img', { className: 'c-avatar__image', src: `/assets/avatars/${numeroAvatar(joueur)}.webp`, alt: '' }));
 
 /** Étiquettes d'une partie : mode, contenu, fin. */
 export const etiquettes = (room) =>
