@@ -146,7 +146,7 @@ sequenceDiagram
 
 **Qui** : un joueur qui signale, puis un modérateur du studio. **Stories** : US10, US16, US17. **État** : API en relecture (PR 19), n8n sur la branche `feat/sko-38-n8n`, bouton « Signaler » à faire.
 
-Le sujet cite « modérer un message signalé ». Le chat n'est pas encore codé : dans notre jeu, ce qu'on signale est une **carte**.
+Le sujet cite « modérer un message signalé ». On ne peut pas signaler un message du chat : dans notre jeu, ce qu'on signale est une **carte**.
 
 ```mermaid
 sequenceDiagram

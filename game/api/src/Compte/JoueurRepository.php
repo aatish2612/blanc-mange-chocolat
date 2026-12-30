@@ -131,6 +131,9 @@ final class JoueurRepository implements UserStore
             );
             $this->db->execute('DELETE FROM session WHERE joueur_id = :id', ['id' => $id]);
             $this->db->execute('UPDATE journal_action SET joueur_id = NULL WHERE joueur_id = :id', ['id' => $id]);
+            // Un message de chat est un texte libre : il peut contenir un nom ou une adresse. Changer
+            // le pseudo ne suffit donc pas, on efface les messages eux-mêmes.
+            $this->db->execute('DELETE FROM message WHERE auteur_id = :id', ['id' => $id]);
 
             return true;
         });

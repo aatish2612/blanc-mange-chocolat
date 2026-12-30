@@ -26,6 +26,7 @@ use Framework\Webhook\WebhookDispatcher;
 use Framework\Webhook\WebhookTransport;
 use Game\Compte\CompteController;
 use Game\Compte\JoueurRepository;
+use Game\Chat\ChatController;
 use Game\Partie\PartieController;
 use Game\Room\RoomController;
 use Game\Journal\JournalActions;
@@ -51,6 +52,9 @@ final class App
 
     /** Créations de comptes (et d'invités) par IP et par heure : freine la création de comptes en masse. */
     public const SIGNUP_LIMIT = 20;
+
+    /** Messages de chat par joueur et par tranche de 10 secondes : laisse discuter, bloque l'inondation. */
+    public const CHAT_LIMIT = 5;
 
     /** Essais de code d'invitation par IP et par minute : rend impossible de deviner un code au hasard. */
     public const JOIN_CODE_LIMIT = 10;
@@ -161,6 +165,12 @@ final class App
                 $r->get('/rooms/{roomId:int}/hand', [PartieController::class, 'hand']);
                 $r->post('/rooms/{roomId:int}/rounds/{roundId:int}/answers', [PartieController::class, 'answer']);
                 $r->post('/rooms/{roomId:int}/rounds/{roundId:int}/votes', [PartieController::class, 'vote']);
+
+                // Chat de partie. Limite comptée par JOUEUR (keyAttribute) et pas par IP : des amis
+                // sur le même Wi-Fi partagent la même IP et se bloqueraient entre eux.
+                $r->get('/rooms/{roomId:int}/messages', [ChatController::class, 'index']);
+                $r->post('/rooms/{roomId:int}/messages', [ChatController::class, 'create'])
+                    ->middleware(new RateLimitMiddleware($limits, limit: self::CHAT_LIMIT, windowSeconds: 10, name: 'chat', keyAttribute: AuthMiddleware::USER_ID));
             }, middleware: [AuthMiddleware::class]);
         });
 

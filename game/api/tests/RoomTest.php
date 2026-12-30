@@ -291,7 +291,7 @@ return [
         $version = $r['body']['version'];
 
         $r = $c->send('GET', "/api/rooms/{$id}/state?since={$version}", token: $a);
-        assertSame(['changed', 'version', 'serverTime'], array_keys($r['body']));
+        assertSame(['changed', 'version', 'serverTime', 'dernierMessageId'], array_keys($r['body']));
         assertSame(false, $r['body']['changed']);
         assertSame($version, $c->send('GET', "/api/rooms/{$id}/state?since={$version}", token: $a)['body']['version'], 'la présence ne change pas la version');
 

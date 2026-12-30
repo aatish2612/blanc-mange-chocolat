@@ -10,6 +10,7 @@ use Framework\Http\Request;
 use Framework\Http\Response;
 use Framework\Middleware\JsonBodyMiddleware;
 use Framework\Validation\Validator;
+use Game\Chat\MessageRepository;
 use Game\Journal\JournalActions;
 use Game\Partie\MoteurPartie;
 use Game\Partie\PartieVue;
@@ -38,6 +39,7 @@ final class RoomController
         private readonly JournalActions $journal,
         private readonly MoteurPartie $moteur,
         private readonly PartieVue $vue,
+        private readonly MessageRepository $messages,
     ) {
     }
 
@@ -175,7 +177,15 @@ final class RoomController
 
         // Le navigateur a déjà la dernière version : réponse de quelques octets (sobriété).
         if ($since !== null && $since === (int) $room['version']) {
-            return Response::json(['changed' => false, 'version' => (int) $room['version'], 'serverTime' => self::now()]);
+            return Response::json([
+                'changed' => false,
+                'version' => (int) $room['version'],
+                'serverTime' => self::now(),
+                // Un message de chat ne change pas la version : sinon chaque « lol » ferait
+                // renvoyer tout l'état de la partie à tous les joueurs. Ce numéro suffit au
+                // navigateur pour savoir s'il doit appeler GET /messages.
+                'dernierMessageId' => $this->messages->lastId($roomId),
+            ]);
         }
 
         return Response::json($this->state($roomId, $joueurId));
@@ -195,6 +205,7 @@ final class RoomController
             'changed' => true,
             'version' => (int) $room['version'],
             'serverTime' => self::now(),
+            'dernierMessageId' => $this->messages->lastId($roomId),
             'room' => $detail,
             'round' => $this->vue->manche($room, $joueurId),
             'dernierResultat' => $this->vue->dernierResultat($room),

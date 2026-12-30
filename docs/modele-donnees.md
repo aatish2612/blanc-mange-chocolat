@@ -121,9 +121,9 @@ docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -
 
 Une nouvelle migration = un nouveau fichier `NNNN_description.sql`. Ne jamais modifier une migration déjà fusionnée : elle a peut-être déjà été appliquée ailleurs. La commande CLI du framework PHP remplacera le script `docker/db/migrate.sh` en relisant les mêmes fichiers et la même table `schema_migrations`.
 
-## Points encore ouverts
+## Points encore ouverts 
 
 - **Bonus de rapidité en manche de départage** : la machine à états dit qu'« une manche de départage suffit », mais c'est faux si le bonus s'applique (le gagnant +1 et le plus rapide +1 peuvent rester à égalité). Le seed ne donne pas de bonus en départage. À reporter dans `docs/machine-etats.md`.
 - **Ordre des types de manches** : qui choisit le type de chaque manche (hasard, rotation, hôte) n'est pas décidé. Le seed tire au hasard.
-- **Chat de partie** (Should) : pas de table `message` pour l'instant.
+- **Chat de partie** (Should) : table `message` (migration 0012), effacée après 30 jours. L'auteur est relié à `participation (room_id, joueur_id)` : la base refuse un message venant de quelqu'un qui n'a jamais rejoint la room.
 - **Délai sous 3 joueurs** (60 ou 120 s, SKO-25) : pas stocké, c'est une constante du serveur.

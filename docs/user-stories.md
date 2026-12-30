@@ -246,7 +246,7 @@ En tant que **joueur**, je veux **écrire aux autres joueurs**, afin de **réagi
 - Trop de messages d'affilée sont bloqués (429).
 - Seuls les membres de la partie lisent et écrivent.
 
-Écrit dans le contrat (`/api/rooms/{roomId}/messages`), pas codé, sans table en base. **Demandé par le sujet (B4).**
+Codé côté serveur (`/api/rooms/{roomId}/messages`, table `message`, SKO-42) ; reste l'écran. **Demandé par le sujet (B4).**
 
 ### US25 : gérer son profil et ses données (Should)
 

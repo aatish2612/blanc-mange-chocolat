@@ -200,7 +200,7 @@ paths:
       summary: Supprimer mon compte (RGPD)
       description: |
         Anonymise le compte (SKO-40) : le pseudo devient « Joueur supprimé », le mot de passe et toutes les sessions
-        sont effacés (connexion impossible), l'ancien pseudo est libéré. Les parties, manches et scores restent,
+        sont effacés (connexion impossible), ses messages de chat aussi, l'ancien pseudo est libéré. Les parties, manches et scores restent,
         pour que l'historique et les classements des autres joueurs restent justes. Refusé tant que le joueur est
         dans une room active : il doit d'abord la quitter.
       responses:
@@ -231,7 +231,7 @@ paths:
                     items: { $ref: '#/components/schemas/HistoryEntry' }
                   messages:
                     type: array
-                    description: Should, présent quand le chat existera
+                    description: Ses messages de chat de moins de 30 jours
                     items: { $ref: '#/components/schemas/ChatMessage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -673,8 +673,14 @@ paths:
   /api/rooms/{roomId}/messages:
     get:
       tags: [Chat]
-      summary: Messages du chat de partie (Should, après le tronc commun)
-      description: Should, après le tronc commun (pas encore de table `message` dans le schéma).
+      summary: Messages du chat de partie
+      description: |
+        Au plus 100 messages par réponse. Sans `after` : les 100 derniers (ouverture du chat). Avec `after` : les suivants ;
+        si la réponse en contient 100, redemander avec le dernier identifiant reçu.
+        Appeler cette route seulement quand `dernierMessageId` (dans `GET /state`) dépasse le dernier identifiant connu.
+
+        `texte` est du **texte brut** saisi par un joueur : l'afficher comme du texte, jamais avec `innerHTML` (XSS).
+        Les messages sont effacés après 30 jours.
       parameters:
         - $ref: '#/components/parameters/RoomId'
         - name: after
@@ -696,10 +702,14 @@ paths:
         '500': { $ref: '#/components/responses/InternalError' }
         '403': { $ref: '#/components/responses/NotMember' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
     post:
       tags: [Chat]
-      summary: Envoyer un message (Should, après le tronc commun)
-      description: Should, après le tronc commun (pas encore de table `message` dans le schéma).
+      summary: Envoyer un message
+      description: |
+        Les retours à la ligne et les suites d'espaces deviennent un seul espace. Au plus 5 messages par joueur
+        toutes les 10 secondes, ensuite 429 (`details.retry_after` = secondes à attendre).
       parameters:
         - $ref: '#/components/parameters/RoomId'
       requestBody:
@@ -1111,6 +1121,7 @@ components:
         changed: { type: boolean, enum: [true] }
         version: { type: integer, description: 'Numéro de version de la room, augmente à chaque changement' }
         serverTime: { type: string, format: date-time, description: 'Heure du serveur, pour corriger le décalage du navigateur' }
+        dernierMessageId: { type: integer, description: 'Identifiant du dernier message du chat, 0 si aucun. Un message ne change pas `version`.' }
         room: { $ref: '#/components/schemas/RoomDetail' }
         round:
           nullable: true
@@ -1137,6 +1148,7 @@ components:
         changed: { type: boolean, enum: [false] }
         version: { type: integer }
         serverTime: { type: string, format: date-time }
+        dernierMessageId: { type: integer, description: 'Comme dans GameState : dit au navigateur si le chat a du nouveau' }
 
     BlackCard:
       type: object

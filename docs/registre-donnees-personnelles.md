@@ -44,7 +44,7 @@ débit, signalements).
 | Compteurs de débit | Fichiers dans le dossier temporaire du serveur | Limiter le débit (429) | Intérêt légitime (sécurité) | La durée de la fenêtre (1 min ou 1 h), voir écart E6 | Serveur seulement | Nom de fichier = SHA-256 de la clé, l'IP n'apparaît pas en clair sur le disque |
 | Consentement contenu « hard » | Champ `avertissementHardAccepte` de `POST /api/rooms` | Avertissement 18+ avant une room au contenu adulte | Contrat | **Non stocké** (vérifié puis jeté) | — | Room hard refusée (422) sans la case cochée (LOB-02) |
 
-Chat de partie : pas de table pour l'instant (Should). S'il est ajouté, les messages sont à supprimer après **30 jours** (règle du CDC) et à ajouter à ce registre.
+Chat de partie (migration 0012, SKO-42) : table `message` (auteur, room, texte libre, date). Finalité : discuter pendant la partie. Base légale : contrat. Conservation : **30 jours** (règle du CDC) ; un message plus vieux n'est plus lisible, puis il est effacé à l'envoi suivant. Accès : membres de la room seulement. Effacé avec le compte (CHAT-10). Un message refusé est journalisé sans son texte.
 
 Données **non personnelles** : cartes (`carte`, `carte_secours`), réglages des rooms, manches. Le nom d'une room est
 libre : un joueur pourrait y écrire une information personnelle (risque faible, couvert par le signalement).

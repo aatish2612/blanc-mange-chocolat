@@ -185,6 +185,20 @@ Une ligne par gain ou perte de points. Le total n'est pas stocké : la vue `clas
 | motif | VARCHAR(14) | non | — | `victoire`, `bonus_rapidite`, `pire_carte` | moteur |
 | points | SMALLINT | non | — | victoire : 1 ; bonus : 1 ou 2 ; pire carte : -1 | moteur : pas de -1 si le total est déjà à 0 |
 
+## Chat
+
+### message
+
+Les messages du chat de partie (migration 0012, SKO-42). Gardés 30 jours.
+
+| Champ | Type | Vide ? | Défaut | Règles de la base | Validation PHP |
+|---|---|---|---|---|---|
+| id | BIGINT identité | non | auto | PK | serveur |
+| room_id | BIGINT | non | — | FK composée `(room_id, auteur_id)` vers `participation`, `CASCADE` : l'auteur a forcément rejoint la room | membre présent, sinon 403 |
+| auteur_id | BIGINT | non | — | même FK composée | serveur : joueur connecté |
+| texte | VARCHAR(280) | non | — | pas vide | 1 à 280 caractères après nettoyage des espaces, au moins un caractère visible |
+| cree_a | TIMESTAMPTZ | non | `clock_timestamp()` | | serveur |
+
 ## Modération et sécurité
 
 ### signalement
