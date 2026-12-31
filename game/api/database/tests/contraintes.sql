@@ -45,6 +45,8 @@ SELECT pg_temp.doit_echouer('critère de fin inconnu',
   $q$INSERT INTO room (code, nom, fin_type) VALUES ('TEST02', 'Test', 'temps')$q$);
 SELECT pg_temp.doit_echouer('room terminée sans date de fin',
   $q$INSERT INTO room (code, nom, statut) VALUES ('TEST03', 'Test', 'terminee')$q$);
+SELECT pg_temp.doit_echouer('deux revanches pour la même partie',
+  $q$INSERT INTO room (code, nom, revanche_de) SELECT c, 'Test', room_id FROM ref, (VALUES ('TEST04'), ('TEST05')) AS v(c)$q$);
 SELECT pg_temp.doit_echouer('carte noire sans trou',
   $q$INSERT INTO carte (room_id, couleur, texte) SELECT room_id, 'noire', 'Sans trou' FROM ref$q$);
 SELECT pg_temp.doit_echouer('deux hôtes dans une room',

@@ -46,7 +46,7 @@ Une story est **terminée** quand son API et son écran sont faits. Au 28 décem
 | US12 | Créer une partie | Must | Fait | En relecture (PR 23) |
 | US13 | Lancer la partie | Must | Fait | En relecture (PR 23) |
 | US14 | Exclure un joueur | Could | À faire | À faire |
-| US15 | Proposer une revanche | Should | À faire | À faire |
+| US15 | Proposer une revanche | Should | Fait | À faire |
 | US16 | Traiter les signalements sans code | Must | En relecture (PR 19) | En relecture (`feat/sko-38-n8n`) |
 | US17 | Masquer une carte | Should | En relecture (PR 19), incomplet | En relecture (`feat/sko-38-n8n`) |
 | US18 | Suivre l'activité du jeu | Could | En relecture (PR 19) | En relecture (`feat/sko-38-n8n`) |
@@ -319,13 +319,16 @@ Rien n'est prévu dans la base ni dans l'API.
 
 ### US15 : proposer une revanche (Should)
 
-En tant qu'**hôte**, je veux **relancer une partie avec le même groupe**, afin d'**enchaîner sans tout recréer**.
+En tant que **joueur d'une partie finie**, je veux **relancer une partie avec le même groupe**, afin d'**enchaîner sans tout recréer**.
 
 - Une nouvelle partie est créée avec les mêmes réglages.
-- Les joueurs de la partie finie sont invités à la rejoindre.
-- Une seule revanche par partie (409 `REMATCH_EXISTS`).
+- Tout joueur de la partie finie peut la proposer, et il en devient l'hôte. La réserver à l'hôte bloquerait le groupe s'il est parti.
+- Les joueurs de la partie finie sont invités à la rejoindre, sans code, même si la partie est privée.
+- Une seule revanche par partie (409 `REMATCH_EXISTS`), sauf si elle a été abandonnée.
 
-Écrit dans le contrat (`POST /api/rooms/{roomId}/rematch`), pas codé. **Demandé par le sujet (B4).**
+Fait côté API (`POST /api/rooms/{roomId}/rematch`, `revancheId` dans `GET /state`), bouton à faire. **Demandé par le sujet (B4).**
+
+Tests : REV-01 à REV-08.
 
 ## Équipe du studio
 

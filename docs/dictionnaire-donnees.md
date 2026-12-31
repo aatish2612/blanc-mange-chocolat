@@ -68,6 +68,7 @@ Une ligne par appareil connecté.
 | cree_a | TIMESTAMPTZ | non | `now()` | | serveur |
 | terminee_a | TIMESTAMPTZ | oui | — | remplie si et seulement si `statut` vaut `terminee` ou `abandonnee` ; pas avant `cree_a` | serveur |
 | sous_effectif_depuis | TIMESTAMPTZ | oui | — | | moteur : heure du passage sous 3 joueurs connectés, vide si l'effectif suffit ; après 120 s, la partie est abandonnée |
+| revanche_de | BIGINT | oui | — | FK vers `room` (SET NULL) ; une seule revanche non abandonnée par partie (index unique partiel) | serveur : partie terminée dont cette room est la revanche |
 
 ### participation
 

@@ -42,7 +42,7 @@ Clé primaire en **gras**, clés étrangères précédées de `#`.
 
 - joueur (**id**, type_compte, pseudo, avatar, mot_de_passe_hash, cree_a, supprime_a)
 - session (**jeton_hash**, #joueur_id, expire_a, cree_a)
-- room (**id**, code, nom, visibilite, mode, contenu, fin_type, fin_valeur, statut, max_joueurs, version, cree_a, terminee_a, sous_effectif_depuis)
+- room (**id**, code, nom, visibilite, mode, contenu, fin_type, fin_valeur, statut, max_joueurs, version, cree_a, terminee_a, sous_effectif_depuis, #revanche_de)
 - participation (**id**, #room_id, #joueur_id, est_hote, est_prete, rejoint_a, parti_a, echeance_reconnexion_a, vu_a)
 - carte (**id**, #room_id, couleur, texte, nb_trous, active)
 - carte_secours (**id**, couleur, texte, nb_trous, contenu)
@@ -76,6 +76,7 @@ Autres choix faits en écrivant le SQL :
 
 - **`room.vainqueur_id` supprimé.** Le vainqueur se déduit des scores (vue `classement`, rang 1). Le stocker créerait une donnée qui peut contredire les scores. La vue gère aussi la victoire partagée après deux départages annulés : plusieurs participants au rang 1.
 - **`room.terminee_a` ajouté** : renseignée si et seulement si la partie est terminée ou abandonnée (CHECK). Utile pour l'historique.
+- **`room.revanche_de` ajouté** (SKO-43, migration 0016) : la revanche est une nouvelle room qui pointe vers la partie terminée. Remettre l'ancienne à zéro aurait effacé ses scores de l'historique.
 - **`participation.est_prete` ajouté** : la machine à états passe en `prete` quand tous les joueurs sont prêts, il faut donc le stocker par joueur.
 - **`session.jeton_hash` est la clé primaire** : il est déjà unique et de taille fixe, un `id` en plus ne servirait à rien.
 - **Code de room en clair** : l'hôte doit pouvoir repartager le lien d'invitation (question ouverte dans CLAUDE.md 7.1). Ce n'est pas un mot de passe, et une room privée n'est simplement pas listée dans le salon.
@@ -85,7 +86,7 @@ Autres choix faits en écrivant le SQL :
 - **CHECK** sur toutes les listes fermées (statuts, types, motifs) et les bornes (3 à 8 joueurs, 1 à 3 trous, barème des points : victoire +1, bonus +1 ou +2, pire carte -1).
 - **Cohérences dans une ligne** : un compte a un mot de passe, un invité n'en a pas ; une carte noire a 1 à 3 trous, une blanche aucun ; un signalement vise une carte ou une réponse, jamais les deux ; l'IP du journal est déjà tronquée (/24 ou /48).
 - **Unicités** : pseudo sans tenir compte de la casse (c'est l'identifiant de connexion), une réponse par joueur et par manche, une carte de la main jouée une seule fois, un vote par votant et par manche, une carte noire par manche.
-- **Index uniques partiels** : un seul hôte par room, une seule manche en cours par room.
+- **Index uniques partiels** : un seul hôte par room, une seule manche en cours par room, une seule revanche non abandonnée par partie.
 - **« Même room » par clés étrangères composées.** `manche (carte_noire_id, room_id)` référence `carte (id, room_id)`, et `manche (juge_id, room_id)` référence `participation (id, room_id)`. La base refuse donc un juge ou une carte noire d'une autre partie, sans trigger. Même principe pour `vote (reponse_id, manche_id)` vers `reponse (id, manche_id)`.
 
 Piège rencontré : un CHECK qui vaut NULL est considéré comme respecté. `nb_trous BETWEEN 1 AND 3` laissait passer une carte noire sans trou. D'où le `nb_trous IS NOT NULL` explicite.

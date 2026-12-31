@@ -165,6 +165,7 @@ final class App
                 $r->post('/rooms/{roomId:int}/start', [RoomController::class, 'start']);
                 $r->post('/rooms/{roomId:int}/leave', [RoomController::class, 'leave']);
                 $r->get('/rooms/{roomId:int}/state', [RoomController::class, 'poll']);
+                $r->post('/rooms/{roomId:int}/rematch', [RoomController::class, 'rematch']); // revanche (SKO-43)
 
                 // Partie (SKO-31).
                 $r->get('/rooms/{roomId:int}/hand', [PartieController::class, 'hand']);

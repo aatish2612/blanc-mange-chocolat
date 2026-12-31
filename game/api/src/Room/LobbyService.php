@@ -82,7 +82,8 @@ final class LobbyService
             if (in_array($room['statut'], ['terminee', 'abandonnee'], true)) {
                 throw self::notFound();
             }
-            if ($room['visibilite'] !== 'publique' && $this->rooms->membership($roomId, $joueurId) === null) {
+            if ($room['visibilite'] !== 'publique' && $this->rooms->membership($roomId, $joueurId) === null
+                && !$this->isInvited($room, $joueurId)) {
                 throw new HttpException(403, 'PRIVATE_ROOM', 'Cette room est privée : il faut son code d\'invitation');
             }
 
@@ -155,8 +156,65 @@ final class LobbyService
             } else {
                 // Partie en cours ou finie : on signale seulement le changement.
                 // Le passage à « abandonnee » sous 3 joueurs pendant 120 s : MoteurPartie::avancer().
-                $this->rooms->update($roomId, $room['statut']);
+                // bump() et pas update() : sur une partie finie, update() réécrirait l'heure de fin
+                // et renverrait le webhook « partie.terminee » à chaque retour au salon.
+                $this->rooms->bump($roomId);
             }
+        });
+    }
+
+    /**
+     * Revanche (SKO-43) : crée une nouvelle room avec les mêmes réglages. Celui qui la propose
+     * en devient l'hôte ; les autres la rejoignent par joinPublic(), même si elle est privée.
+     *
+     * Les autres ne sont pas ajoutés d'office : un joueur ne peut être que dans une room à la
+     * fois, et quelqu'un qui a fermé son onglet bloquerait une place pour rien.
+     * Tout membre peut proposer, pas seulement l'hôte : s'il est parti, le groupe serait bloqué.
+     *
+     * @return array{0: int, 1: bool} identifiant de la revanche, et true si elle vient d'être créée
+     */
+    public function rematch(int $joueurId, int $roomId): array
+    {
+        return $this->db->transaction(function () use ($joueurId, $roomId): array {
+            $this->rooms->lockPlayer($joueurId);
+            // Verrou sur la partie finie : si deux joueurs cliquent en même temps, le second
+            // attend, puis trouve la revanche du premier au lieu d'en créer une deuxième.
+            $room = $this->lockOrFail($roomId);
+            $this->assertMember($roomId, $joueurId);
+            if ($room['statut'] !== 'terminee') {
+                throw self::wrongPhase('La revanche se propose quand la partie est terminée');
+            }
+
+            $existing = $this->rooms->rematchOf($roomId);
+            if ($existing !== null) {
+                // Idempotence : même demande renvoyée (double clic, réseau lent), même réponse.
+                if ($this->rooms->membership($existing, $joueurId) !== null) {
+                    return [$existing, false];
+                }
+                // L'identifiant est donné : le front peut enchaîner sur « rejoindre ».
+                throw new HttpException(409, 'REMATCH_EXISTS', 'Une revanche a déjà été proposée : rejoignez-la', [
+                    'roomId' => $existing,
+                ]);
+            }
+            $this->assertFree($joueurId, null);
+
+            $rematchId = $this->rooms->create([
+                'code' => $this->newCode(),
+                'nom' => $room['nom'],
+                'visibilite' => $room['visibilite'],
+                'mode' => $room['mode'],
+                'contenu' => $room['contenu'],
+                'finType' => $room['fin_type'],
+                'finValeur' => (int) $room['fin_valeur'],
+                'maxJoueurs' => (int) $room['max_joueurs'],
+                'revancheDe' => $roomId,
+            ]);
+            $this->rooms->join($rematchId, $joueurId, host: true);
+            // Nouvelle version de l'ANCIENNE room : les autres, encore sur l'écran de fin,
+            // reçoivent revancheId à leur prochaine interrogation.
+            $this->rooms->bump($roomId);
+
+            return [$rematchId, true];
         });
     }
 
@@ -261,6 +319,13 @@ final class LobbyService
         $allReady = array_filter($connected, static fn ($p) => !$p['est_prete']) === [];
 
         return count($connected) >= self::MIN_PLAYERS && $allReady ? 'prete' : 'attente';
+    }
+
+    /** Invité = la room est la revanche d'une partie dont le joueur est encore membre. */
+    private function isInvited(array $room, int $joueurId): bool
+    {
+        return $room['revanche_de'] !== null
+            && $this->rooms->membership((int) $room['revanche_de'], $joueurId) !== null;
     }
 
     /** Un joueur ne peut être que dans une room active à la fois. */

@@ -652,8 +652,14 @@ paths:
   /api/rooms/{roomId}/rematch:
     post:
       tags: [Room]
-      summary: Proposer une revanche avec les mêmes joueurs (Should, après le tronc commun)
-      description: Should, après le tronc commun (pas encore de colonne dans le schéma). Crée une nouvelle room avec les mêmes réglages ; les joueurs de la partie terminée y sont invités.
+      summary: Proposer une revanche avec les mêmes joueurs
+      description: |
+        Crée une nouvelle room avec les mêmes réglages. Tout membre de la partie terminée peut la proposer ;
+        il devient l'hôte de la nouvelle room.
+
+        Les autres joueurs ne sont pas ajoutés d'office : ils voient `revancheId` dans `GET /state` de la partie
+        terminée, puis acceptent avec `POST /api/rooms/{revancheId}/join`. Cette route leur est ouverte même si
+        la room est privée. Une revanche abandonnée ne compte plus : on peut en proposer une autre.
       parameters:
         - $ref: '#/components/parameters/RoomId'
       responses:
@@ -662,12 +668,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RoomDetail' }
+        '200':
+          description: Le joueur est déjà dans cette revanche (envoi en double, idempotence)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoomDetail' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
         '403': { $ref: '#/components/responses/NotMember' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: La partie n'est pas terminée (`WRONG_PHASE`) ou une revanche existe déjà (`REMATCH_EXISTS`)
+          description: La partie n'est pas terminée (`WRONG_PHASE`), une revanche existe déjà (`REMATCH_EXISTS`, son identifiant est dans `details.roomId`) ou le joueur est dans une autre room (`ALREADY_IN_ROOM`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1145,6 +1156,10 @@ components:
               rang: { type: integer }
               joueur: { $ref: '#/components/schemas/PlayerPublic' }
               score: { type: integer }
+        revancheId:
+          type: integer
+          nullable: true
+          description: Présent quand la room est `terminee`. Room de la revanche proposée, ou null
 
     Unchanged:
       type: object

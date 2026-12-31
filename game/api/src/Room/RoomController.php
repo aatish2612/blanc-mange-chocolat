@@ -27,6 +27,7 @@ use Game\Partie\PartieVue;
  *   POST /api/rooms/{id}/start       lancer (hôte)                  200 GameState
  *   POST /api/rooms/{id}/leave       quitter                        204
  *   GET  /api/rooms/{id}/state       interrogation courte           200 GameState ou { changed: false }
+ *   POST /api/rooms/{id}/rematch     proposer une revanche          201 RoomDetail, ou 200 si renvoi
  *
  * Toute action refusée (403, 409, 422) est enregistrée dans journal_action.
  */
@@ -152,6 +153,16 @@ final class RoomController
         return new Response(204, '');
     }
 
+    /** Revanche (SKO-43) : renvoie la NOUVELLE room, pas celle de l'URL (qui est terminée). */
+    public function rematch(Request $request): Response
+    {
+        $joueurId = self::userId($request);
+        $roomId = self::roomId($request);
+        [$revancheId, $cree] = $this->guarded($request, 'room.rematch', $roomId, fn () => $this->lobby->rematch($joueurId, $roomId));
+
+        return Response::json($this->detail($revancheId, $joueurId), $cree ? 201 : 200);
+    }
+
     /**
      * Interrogation courte (ADR-0001). Si le navigateur a déjà la version actuelle
      * (?since=<version>), réponse minimale : quelques octets au lieu de l'état complet.
@@ -213,6 +224,9 @@ final class RoomController
         $classement = $this->vue->classementFinal($room);
         if ($classement !== null) {
             $state['classementFinal'] = $classement;
+            // C'est ainsi que les autres joueurs apprennent qu'une revanche les attend : ils
+            // interrogent encore /state sur l'écran de fin. null = personne n'en a proposé.
+            $state['revancheId'] = $this->rooms->rematchOf($roomId);
         }
 
         return $state;

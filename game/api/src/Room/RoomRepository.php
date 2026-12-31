@@ -78,19 +78,30 @@ final class RoomRepository
         return $this->db->fetchOne('SELECT 1 FROM room WHERE code = :code', ['code' => $code]) !== null;
     }
 
-    /** @param array{code: string, nom: string, visibilite: string, mode: string, contenu: string, finType: string, finValeur: int, maxJoueurs: int} $r */
+    /** @param array{code: string, nom: string, visibilite: string, mode: string, contenu: string, finType: string, finValeur: int, maxJoueurs: int, revancheDe?: int} $r */
     public function create(array $r): int
     {
         return (int) $this->db->fetchOne(
-            'INSERT INTO room (code, nom, visibilite, mode, contenu, fin_type, fin_valeur, max_joueurs)
-             VALUES (:code, :nom, :visibilite, :mode, :contenu, :fin_type, :fin_valeur, :max_joueurs)
+            'INSERT INTO room (code, nom, visibilite, mode, contenu, fin_type, fin_valeur, max_joueurs, revanche_de)
+             VALUES (:code, :nom, :visibilite, :mode, :contenu, :fin_type, :fin_valeur, :max_joueurs, :revanche_de)
              RETURNING id',
             [
                 'code' => $r['code'], 'nom' => $r['nom'], 'visibilite' => $r['visibilite'], 'mode' => $r['mode'],
                 'contenu' => $r['contenu'], 'fin_type' => $r['finType'], 'fin_valeur' => $r['finValeur'],
-                'max_joueurs' => $r['maxJoueurs'],
+                'max_joueurs' => $r['maxJoueurs'], 'revanche_de' => $r['revancheDe'] ?? null,
             ],
         )['id'];
+    }
+
+    /** Revanche de cette partie, ou null. Une revanche abandonnée ne compte pas (voir migration 0016). */
+    public function rematchOf(int $roomId): ?int
+    {
+        $row = $this->db->fetchOne(
+            "SELECT id FROM room WHERE revanche_de = :id AND statut <> 'abandonnee'",
+            ['id' => $roomId],
+        );
+
+        return $row === null ? null : (int) $row['id'];
     }
 
     /**
@@ -193,6 +204,15 @@ final class RoomRepository
         // Toutes les fins passent par cette méthode, d'où l'appel ici et pas dans chaque contrôleur.
         if (in_array($statut, ['terminee', 'abandonnee'], true)) {
             $this->evenements->partieTerminee($roomId);
+        }
+
+        // Revanche abandonnée : l'écran de fin de la partie d'origine doit l'apprendre pour
+        // reproposer le bouton. Sans nouvelle version, /state y répondrait « rien n'a changé ».
+        if ($statut === 'abandonnee') {
+            $this->db->execute(
+                'UPDATE room SET version = version + 1 WHERE id = (SELECT revanche_de FROM room WHERE id = :id)',
+                ['id' => $roomId],
+            );
         }
     }
 
