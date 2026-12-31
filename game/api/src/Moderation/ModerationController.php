@@ -33,6 +33,7 @@ final class ModerationController
         private readonly Database $db,
         private readonly Validator $validator,
         private readonly Evenements $evenements,
+        private readonly CarteRepository $cartes,
     ) {
     }
 
@@ -45,14 +46,14 @@ final class ModerationController
 
         // Tout dans une transaction : le signalement et l'événement sont écrits ensemble, ou pas du tout.
         $this->db->transaction(function (Database $db) use ($joueurId, $carteId, $data): void {
-            $carte = $db->fetchOne('SELECT id, room_id FROM carte WHERE id = :id', ['id' => $carteId])
+            $carte = $this->cartes->find($carteId)
                 ?? throw new HttpException(404, 'NOT_FOUND', 'Carte introuvable');
 
             // On ne peut signaler qu'une carte d'une partie à laquelle on a participé :
             // sinon n'importe qui pourrait faire masquer les cartes des autres parties.
             $membre = $db->fetchOne(
                 'SELECT 1 FROM participation WHERE room_id = :room AND joueur_id = :joueur',
-                ['room' => $carte['room_id'], 'joueur' => $joueurId],
+                ['room' => $carte->roomId, 'joueur' => $joueurId],
             );
             if ($membre === null) {
                 throw new HttpException(403, 'NOT_MEMBER', 'Cette carte appartient à une partie dont vous n\'êtes pas membre');

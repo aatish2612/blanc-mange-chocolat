@@ -187,6 +187,24 @@ classDiagram
         +fetchAll(sql, params) array
         +execute(sql, params) int
         +transaction(work) mixed
+        +table(table) QueryBuilder
+    }
+    class QueryBuilder {
+        +where(column, operator, value) QueryBuilder
+        +orderBy(column, direction) QueryBuilder
+        +get() array
+        +insert(values) array
+        +update(values) int
+    }
+    class Repository {
+        <<abstract>>
+        +find(id) object
+        +findBy(criteria) array
+        #table()* string
+        #entity()* string
+    }
+    class Hydrator {
+        +hydrate(class, row)$ object
     }
 
     Middleware <|.. CorsMiddleware
@@ -221,6 +239,10 @@ classDiagram
     Authenticator --> TokenService
     TokenService --> TokenStore
     DatabaseTokenStore --> Database
+    Database ..> QueryBuilder : crée
+    QueryBuilder --> Database
+    Repository --> Database
+    Repository ..> Hydrator
     UserStore ..> IdentifierTakenException : lance
     Validator ..> HttpException : 422
 ```
@@ -247,6 +269,8 @@ classDiagram
 | Chaîne de responsabilité | `Middleware`, `Pipeline` | ajouter un contrôle sans toucher aux contrôleurs |
 | Injection de dépendances | `Container` | les classes demandent leurs dépendances, on peut les remplacer dans les tests |
 | Stratégie | `RateLimitStore`, `TokenStore` | changer de stockage sans changer le code qui l'utilise |
+| Builder | `QueryBuilder` | une requête à filtres facultatifs se construit étape par étape |
+| Repository | `Repository` | le reste du code demande des objets, sans écrire de SQL |
 | Façade | `Authenticator` | une interface simple devant trois objets |
 
 SOLID, l'exemple le plus parlant : `TokenService` dépend de l'interface `TokenStore`, pas de `DatabaseTokenStore` (principe D, inversion des dépendances).

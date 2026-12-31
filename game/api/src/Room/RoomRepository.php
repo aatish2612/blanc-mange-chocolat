@@ -238,24 +238,27 @@ final class RoomRepository
      */
     public function lobby(array $filters): array
     {
-        // Filtres facultatifs : « :mode IS NULL OR … » garde une seule requête préparée,
-        // sans assembler de SQL à la main.
-        return $this->db->fetchAll(
-            "SELECT r.*, (SELECT count(*) FROM participation p WHERE p.room_id = r.id AND p.parti_a IS NULL) AS joueurs
-             FROM room r
-             WHERE r.visibilite = 'publique' AND r.statut IN ('attente', 'prete')
-               AND (CAST(:mode AS TEXT) IS NULL OR r.mode = :mode2)
-               AND (CAST(:contenu AS TEXT) IS NULL OR r.contenu = :contenu2)
-               AND r.max_joueurs - (SELECT count(*) FROM participation p WHERE p.room_id = r.id AND p.parti_a IS NULL)
-                   >= :places
-             ORDER BY r.cree_a DESC, r.id DESC
-             LIMIT 50",
-            [
-                'mode' => $filters['mode'] ?? null, 'mode2' => $filters['mode'] ?? null,
-                'contenu' => $filters['contenu'] ?? null, 'contenu2' => $filters['contenu'] ?? null,
-                'places' => $filters['placesLibres'] ?? 1,
-            ],
-        );
+        // Texte fixe, écrit ici : aucun risque d'injection. Les valeurs, elles, passent par des paramètres.
+        $presents = '(SELECT count(*) FROM participation p WHERE p.room_id = r.id AND p.parti_a IS NULL)';
+
+        $query = $this->db->table('room r')
+            ->select('r.*')
+            ->selectRaw("{$presents} AS joueurs")
+            ->where('r.visibilite', '=', 'publique')
+            ->whereIn('r.statut', ['attente', 'prete'])
+            ->whereRaw("r.max_joueurs - {$presents} >= :places", ['places' => $filters['placesLibres'] ?? 1])
+            ->orderBy('r.cree_a', 'DESC')
+            ->orderBy('r.id', 'DESC')
+            ->limit(50);
+
+        // Filtres facultatifs : la condition n'est ajoutée que si le joueur a choisi un filtre.
+        foreach (['mode', 'contenu'] as $colonne) {
+            if (isset($filters[$colonne])) {
+                $query->where("r.{$colonne}", '=', $filters[$colonne]);
+            }
+        }
+
+        return $query->get();
     }
 
     /** Nombre de joueurs ayant une session ouverte (indicateur du lobby). */

@@ -34,6 +34,9 @@ Toute exception est transformée en réponse par `ErrorHandler` : une `HttpExcep
 | `src/Validation/Validator.php` | 13 règles, erreurs 422 détaillées par champ, règles personnalisées |
 | `src/Auth/*` | Mots de passe (`password_hash`), jetons à durée limitée, inscription, connexion, middleware |
 | `src/Database/Database.php` | PDO : requêtes préparées, transactions, connexion paresseuse |
+| `src/Database/QueryBuilder.php` | Constructeur de requêtes : filtres, tri, limite, ajout, modification, suppression |
+| `src/Database/Hydrator.php` | Transforme une ligne de la base en objet typé (`cree_a` → `$creeA`) |
+| `src/Database/Repository.php` | Base des classes d'accès à une table : `find`, `findBy`, `insert`, `update`, `delete` |
 
 ## Exemple d'utilisation
 
@@ -71,6 +74,22 @@ $data = $validator->validate($request->attribute('body'), [
 
 Règles : `required`, `nullable`, `string`, `integer`, `boolean`, `array`, `email`, `min`, `max`, `between`, `in`, `regex`, `uuid`. En cas d'erreur : 422 `VALIDATION_FAILED`, `details.fields` liste les messages par champ. Seuls les champs déclarés sont renvoyés.
 
+## Accès aux données
+
+```php
+$query = $db->table('article')->where('statut', '=', 'publie')->orderBy('cree_a', 'DESC')->limit(20);
+if ($auteur !== null) {
+    $query->where('auteur_id', '=', $auteur);   // filtre facultatif
+}
+$lignes = $query->get();
+```
+
+- Les valeurs deviennent toujours des paramètres (`:p1`, `:p2`…). Les noms de tables et de colonnes, qui ne peuvent pas être des paramètres, doivent respecter un format strict, sinon exception.
+- `selectRaw()` et `whereRaw()` acceptent du SQL libre : uniquement du texte écrit dans le code, jamais une donnée reçue.
+- `update()` et `delete()` sans condition sont refusés.
+- Pas de méthode pour les jointures ni les agrégations : pour ces requêtes, écrire le SQL avec `$db->fetchAll()`.
+- `Repository` : l'application donne le nom de la table et la classe de l'objet, et récupère `find()`, `findBy()`, `insert()`… Clé primaire `id` obligatoire.
+
 ## Authentification
 
 - Mot de passe : `password_hash` (`PASSWORD_DEFAULT`, bcrypt), 8 caractères minimum, 72 octets maximum (limite de bcrypt).
@@ -90,8 +109,8 @@ docker compose exec api php frameworks/php/tests/run.php      # avec la base du 
 
 ## Patrons de conception documentés dans le code
 
-Front Controller (`Kernel`), Chaîne de responsabilité (`Middleware`, `Pipeline`), Injection de dépendances (`Container`), Strategy (règles du `Validator`, `RateLimitStore`), Façade (`Authenticator`), objet immuable (`Request`, `Response`).
+Front Controller (`Kernel`), Chaîne de responsabilité (`Middleware`, `Pipeline`), Injection de dépendances (`Container`), Strategy (règles du `Validator`, `RateLimitStore`), Façade (`Authenticator`), objet immuable (`Request`, `Response`), Builder (`QueryBuilder`), Repository (`Repository`).
 
 ## Pas encore fait
 
-Configuration par fichier `.env` chargé par le framework, constructeur de requêtes, Repository et hydratation, migrations et CLI, répartiteur d'événements.
+Configuration par fichier `.env` chargé par le framework, migrations et CLI, répartiteur d'événements.

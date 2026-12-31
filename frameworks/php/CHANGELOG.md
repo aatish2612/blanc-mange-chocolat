@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ## [Non publié]
 
 ### Ajouté
+- Accès aux données : constructeur de requêtes (`QueryBuilder`, `Database::table()`), `Repository` et hydratation des objets (`Hydrator`).
 - Chaîne de middlewares (`Middleware`, `Pipeline`) au niveau du Kernel, des groupes et des routes.
 - Middlewares CORS, corps JSON (415 si mauvais Content-Type), limitation du débit (429 + `Retry-After`).
 - Conteneur d'injection de dépendances avec autowiring par Reflection ; contrôleurs `[Classe::class, 'méthode']`.

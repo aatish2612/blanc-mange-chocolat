@@ -56,6 +56,12 @@ final class Database
         ]);
     }
 
+    /** Commence une requête construite morceau par morceau (voir QueryBuilder). */
+    public function table(string $table): QueryBuilder
+    {
+        return new QueryBuilder($this, $table);
+    }
+
     /**
      * Toutes les lignes d'un SELECT.
      *
