@@ -234,6 +234,8 @@ Les actions refusées (tentatives de triche, erreurs d'étape).
 
 **classement** (vue, calculée à chaque lecture) : `room_id`, `participation_id`, `joueur_id`, `total` (somme des points, 0 si aucun), `rang` (1 = en tête, ex æquo au même rang).
 
+**participation_jouee** (vue, migration 0014) : `participation_id`, `room_id`, `joueur_id`, `terminee_a`. Une ligne par joueur et par partie terminée qu'il a vraiment jouée. Un joueur parti avant la première manche n'y est pas.
+
 **schema_migrations** : `version` (VARCHAR(100), PK, nom du fichier SQL) et `applique_a` (TIMESTAMPTZ, `now()`). Évite d'appliquer deux fois la même migration.
 
 ## Limite connue : supprimer un compte qui a été juge

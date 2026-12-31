@@ -24,6 +24,7 @@ use Framework\Webhook\SignedRequestMiddleware;
 use Framework\Webhook\StreamWebhookTransport;
 use Framework\Webhook\WebhookDispatcher;
 use Framework\Webhook\WebhookTransport;
+use Game\Classement\ClassementController;
 use Game\Compte\CompteController;
 use Game\Compte\JoueurRepository;
 use Game\Chat\ChatController;
@@ -145,6 +146,10 @@ final class App
                 $r->get('/me', [CompteController::class, 'me']);
                 $r->patch('/me', [CompteController::class, 'update']);
                 $r->delete('/me', [CompteController::class, 'delete']);
+
+                // Historique (SKO-44) et classement général (SKO-45).
+                $r->get('/me/history', [ClassementController::class, 'history']);
+                $r->get('/leaderboard', [ClassementController::class, 'leaderboard']);
 
                 // Signaler une carte (SKO-37) : déclenche le webhook « carte.signalee ».
                 $r->post('/cards/{cardId:int}/reports', [ModerationController::class, 'report']);

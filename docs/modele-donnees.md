@@ -4,7 +4,7 @@ Version Markdown du MCD/MLD d'Axel (v2 du 17 déc. 2026), avec les corrections d
 Le schéma exécutable est dans `game/api/database/migrations/` : en cas d'écart, c'est le SQL qui fait foi.
 Le détail de chaque champ (type, contraintes, défaut, validation) est dans `docs/dictionnaire-donnees.md`.
 
-SGBD : PostgreSQL 18. 14 tables, plus une vue (`classement`) et la table technique `schema_migrations`.
+SGBD : PostgreSQL 18. 14 tables, plus deux vues (`classement`, `participation_jouee`) et la table technique `schema_migrations`.
 
 ## MCD
 

@@ -54,7 +54,7 @@ Une story est **terminée** quand son API et son écran sont faits. Au 28 décem
 | US20 | Jouer une manche limitée dans le temps | Must | Fait | À faire (SKO-33) |
 | US21 | Connaître le vainqueur | Must | Fait | À faire (SKO-33) |
 | US22 | Quitter sans bloquer les autres | Must | Fait | En relecture (PR 23) |
-| US23 | Consulter son historique et le classement général | Should | À faire | À faire |
+| US23 | Consulter son historique et le classement général | Should | Fait | À faire |
 | US24 | Discuter pendant la partie | Should | À faire | À faire |
 | US25 | Gérer son profil et ses données | Should | Fait en partie | À faire |
 | US26 | Jouer avec des cartes nouvelles, sans doublon | Must | À faire pour l'IA (SKO-34) | Sans écran |
@@ -236,7 +236,12 @@ En tant que **joueur avec un compte**, je veux **revoir mes parties et me situer
 - Le classement général trie par victoires, puis par points.
 - Les deux listes sont paginées.
 
-Écrit dans le contrat (`GET /api/me/history`, `GET /api/leaderboard`), pas codé. **Demandé par le sujet (B4).**
+- Une room quittée avant le lancement n'apparaît pas dans l'historique.
+- Un compte supprimé reste dans l'historique des autres (« Joueur supprimé »), mais sort du classement général.
+
+Fait côté API (`GET /api/me/history`, `GET /api/leaderboard`), écrans à faire. **Demandé par le sujet (B4).**
+
+Tests : HIS-01 à HIS-07, CLG-01 à CLG-05.
 
 ### US24 : discuter pendant la partie (Should)
 

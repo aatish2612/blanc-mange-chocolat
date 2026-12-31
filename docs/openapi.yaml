@@ -240,6 +240,7 @@ paths:
     get:
       tags: [Profil]
       summary: Historique de mes parties terminées
+      description: Seulement les parties jouées. Une room quittée avant le lancement ou une partie abandonnée n'y figure pas.
       parameters:
         - $ref: '#/components/parameters/Page'
       responses:
@@ -256,6 +257,7 @@ paths:
                   page: { type: integer }
                   total: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/rooms:
@@ -785,11 +787,12 @@ paths:
     get:
       tags: [Classement]
       summary: Classement général
+      description: Joueurs ayant joué au moins une partie terminée, invités compris. Les comptes supprimés n'y figurent pas. Même nombre de victoires et de points = même rang.
       parameters:
         - $ref: '#/components/parameters/Page'
       responses:
         '200':
-          description: Joueurs classés par nombre de victoires, puis par points
+          description: Joueurs classés par nombre de victoires, puis par points (parties terminées seulement)
           content:
             application/json:
               schema:
@@ -808,6 +811,7 @@ paths:
                   page: { type: integer }
                   total: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/admin/reports:
@@ -918,7 +922,8 @@ components:
     Page:
       name: page
       in: query
-      schema: { type: integer, minimum: 1, default: 1 }
+      description: Numéro de page, 20 lignes par page. Une page après la dernière renvoie une liste vide.
+      schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
 
   responses:
     BadRequest:
@@ -1264,4 +1269,13 @@ components:
         mode: { $ref: '#/components/schemas/GameMode' }
         rang: { type: integer }
         score: { type: integer }
-        joueurs: { type: integer }
+        joueurs: { type: integer, description: Nombre de joueurs de la partie }
+        classement:
+          type: array
+          description: Tous les joueurs de la partie. Le vainqueur est au rang 1 ; plusieurs rangs 1 = victoire partagée. Un compte supprimé apparaît sous le nom « Joueur supprimé ».
+          items:
+            type: object
+            properties:
+              rang: { type: integer }
+              joueur: { $ref: '#/components/schemas/PlayerPublic' }
+              score: { type: integer }

@@ -154,7 +154,8 @@ final class JoueurRepository implements UserStore
 
     /**
      * Statistiques calculées à la volée (rien n'est stocké en double, voir 0005_classement.sql).
-     * - parties : parties terminées auxquelles le joueur a participé ;
+     * - parties : parties terminées que le joueur a jouées (vue participation_jouee : une room
+     *   quittée avant le lancement ne compte pas) ;
      * - victoires : parties terminées où il finit au rang 1 (ex æquo compris) ;
      * - points : total de ses points, toutes parties confondues ;
      * - manchesGagnees : manches où il a marqué le point de la victoire.
@@ -168,10 +169,9 @@ final class JoueurRepository implements UserStore
         $row = $this->db->fetchOne(
             "WITH moi AS (SELECT CAST(:id AS BIGINT) AS id)
              SELECT
-               (SELECT count(*) FROM participation p JOIN room r ON r.id = p.room_id, moi
-                 WHERE p.joueur_id = moi.id AND r.statut = 'terminee') AS parties,
-               (SELECT count(*) FROM classement c JOIN room r ON r.id = c.room_id, moi
-                 WHERE c.joueur_id = moi.id AND r.statut = 'terminee' AND c.rang = 1) AS victoires,
+               (SELECT count(*) FROM participation_jouee pj, moi WHERE pj.joueur_id = moi.id) AS parties,
+               (SELECT count(*) FROM classement c JOIN participation_jouee pj ON pj.participation_id = c.participation_id, moi
+                 WHERE pj.joueur_id = moi.id AND c.rang = 1) AS victoires,
                (SELECT COALESCE(sum(s.points), 0) FROM score s JOIN participation p ON p.id = s.participation_id, moi
                  WHERE p.joueur_id = moi.id) AS points,
                (SELECT count(*) FROM score s JOIN participation p ON p.id = s.participation_id, moi
