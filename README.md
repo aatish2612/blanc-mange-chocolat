@@ -33,6 +33,8 @@ docker compose exec api php frameworks/php/tests/run.php   # framework PHP
 docker compose exec api php game/api/tests/run.php         # API du jeu, sur une base séparée <DB_NAME>_test
 ```
 
+Stratégie, campagnes et cahiers de tests : `docs/tests/strategie-tests.md`.
+
 Les tests de l'API du jeu créent et vident leur propre base (`bmc_test` par défaut) : la base de développement n'est jamais touchée.
 
 Front (Node.js 20 ou plus, sans rien installer) :
