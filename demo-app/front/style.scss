@@ -1,0 +1,12 @@
+// Le framework, avec d'autres couleurs que celles du jeu : on change deux valeurs, pas ses fichiers.
+@use '../../frameworks/sass/framework' as ui with (
+  $palette-overrides: ('brand-600': #0f766e, 'brand-700': #115e59)
+);
+
+// Seul style propre à l'application : un long titre passe à la ligne, une tâche faite est barrée.
+.tache {
+  flex: 1;
+  overflow-wrap: anywhere;
+
+  &--faite { color: ui.color('text-muted'); text-decoration: line-through; }
+}
