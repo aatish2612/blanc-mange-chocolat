@@ -18,8 +18,11 @@ export class PageAvatar extends Component {
     this.state = { choix: session.joueur ? numeroAvatar(session.joueur) : 0, envoi: false };
   }
 
+  /** Où aller après « Continuer » : la suite demandée, sinon la salle du joueur, sinon le salon. */
   suite() {
-    return suiteSure(this.props.query?.suite);
+    const demandee = this.props.query?.suite;
+    if (demandee) return suiteSure(demandee);
+    return session.salleId !== null ? `/salle/${session.salleId}` : '/salon';
   }
 
   valider = async (event) => {

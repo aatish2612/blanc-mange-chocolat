@@ -23,6 +23,12 @@ export class EnTete extends Component {
     aller('/connexion', { remplacer: true }); // sans ?suite= : départ volontaire
   };
 
+  /** Page où revenir après le choix de l'avatar. */
+  retour() {
+    if (session.salleId !== null) return `/salle/${session.salleId}`;
+    return this.props.chemin && this.props.chemin !== '/avatar' ? this.props.chemin : '/salon';
+  }
+
   render() {
     const { total } = enLigne.getState();
     const { joueur } = session;
@@ -41,8 +47,9 @@ export class EnTete extends Component {
         total !== null && h('span', { className: 'c-badge' }, icone('joueurs'),
           String(total), h('span', { className: 'j-entete__detail' }, `${total > 1 ? 'joueurs' : 'joueur'} en ligne`))),
       h('div', { className: 'j-entete__joueur' },
-        // Clic sur son avatar : on peut le changer (sauf pendant une partie, voir PageAvatar).
-        joueur && h('a', { href: '/avatar', 'data-link': true, className: 'j-entete__profil', 'aria-label': `Changer d'avatar (${joueur.pseudo})` },
+        // Clic sur son avatar : on peut le changer, puis on revient là où on était
+        // (sa salle s'il en a une, sinon la page actuelle). suiteSure() filtre l'adresse.
+        joueur && h('a', { href: `/avatar?suite=${encodeURIComponent(this.retour())}`, 'data-link': true, className: 'j-entete__profil', 'aria-label': `Changer d'avatar (${joueur.pseudo})` },
           avatar(joueur), h('strong', null, joueur.pseudo))),
       bouton({ texte: 'Se déconnecter', icone: 'sortie', variante: 'c-button--ghost j-entete__sortie', onClick: this.deconnecter }),
     );
